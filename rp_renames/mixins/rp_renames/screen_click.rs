@@ -8,7 +8,7 @@ fn rp_renames_screen_click(
     right: bool,
 ) {
     use std::sync::atomic::Ordering;
-    let m = crate::game::rp_renames;
+    use crate::game::rp_renames as m;
     let _ = (block, data);
     if !m::ANVIL_OPEN.load(Ordering::Relaxed) {
         return;
