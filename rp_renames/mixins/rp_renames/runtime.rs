@@ -926,14 +926,21 @@ fn collect_cem_model_json_from_map(
                 if key == "model" {
                     if let Some(model_ref) = child.as_str() {
                         if model_ref.ends_with(".jpm") {
-                            let relative = Path::new(model_ref);
+                            // OptiFine accepts paths relative to the CEM root
+                            // and paths prefixed with optifine/cem/. Normalize
+                            // both that prefix and ./ before ZIP lookup.
+                            let normalized = model_ref
+                                .strip_prefix("optifine/cem/")
+                                .unwrap_or(model_ref)
+                                .trim_start_matches("./");
+                            let relative = Path::new(normalized);
                             if !relative.components().any(|part| matches!(
                                 part,
                                 std::path::Component::ParentDir
                                     | std::path::Component::RootDir
                                     | std::path::Component::Prefix(_)
                             )) {
-                                let model_path = format!("{cem_root}/{model_ref}");
+                                let model_path = format!("{cem_root}/{normalized}");
                                 if !visited.contains(&model_path) {
                                     if let Some(bytes) = files.get(&model_path) {
                                         visited.insert(model_path);
@@ -1461,6 +1468,29 @@ mod tests {
         collect_cem_model_json_from_map(
             "assets/minecraft/optifine/cem",
             &json,
+            &files,
+            &mut visited,
+            &mut textures,
+        );
+        assert_eq!(textures, vec!["test/main", "test/head"]);
+
+        // ZIP-pack model references may include the CEM root or ./ prefix.
+        let prefixed: serde_json::Value = serde_json::from_str(
+            r#"{\"models\":[{\"model\":\"optifine/cem/parts/head.jpm\"}]}"#
+        ).expect("valid prefixed CEM model JSON");
+        collect_cem_model_json_from_map(
+            "assets/minecraft/optifine/cem",
+            &prefixed,
+            &files,
+            &mut visited,
+            &mut textures,
+        );
+        let dotted: serde_json::Value = serde_json::from_str(
+            r#"{\"models\":[{\"model\":\"./parts/head.jpm\"}]}"#
+        ).expect("valid relative CEM model JSON");
+        collect_cem_model_json_from_map(
+            "assets/minecraft/optifine/cem",
+            &dotted,
             &files,
             &mut visited,
             &mut textures,
