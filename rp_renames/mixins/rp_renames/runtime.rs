@@ -673,6 +673,7 @@ fn collect_vanilla_item_model_names(
     if model_type == "minecraft:condition"
         && map.get("property").and_then(serde_json::Value::as_str) == Some("minecraft:component")
         && map.get("predicate").and_then(serde_json::Value::as_str) == Some("minecraft:custom_name")
+        && map.contains_key("on_true")
     {
         if let Some(name) = map.get("value").and_then(vanilla_name_value) {
             push_vanilla_item_rename(item, name, "minecraft:custom_name", out);
@@ -859,6 +860,10 @@ fn cem_entity_from_path(path: &str) -> Option<String> {
     let entity = match (model, file) {
         ("horse", "horse_skeleton" | "skeleton_horse") => "skeleton_horse",
         ("horse", "horse_zombie" | "zombie_horse") => "zombie_horse",
+        ("horse_skeleton", "horse_skeleton" | "skeleton_horse") => "skeleton_horse",
+        ("horse_zombie", "horse_zombie" | "zombie_horse") => "zombie_horse",
+        ("skeleton_horse", _) => "skeleton_horse",
+        ("zombie_horse", _) => "zombie_horse",
         ("horse", _) => "horse",
         ("bear", _) => "polar_bear",
         ("fish", _) => match file {
@@ -1896,7 +1901,8 @@ mod tests {
                 "type": "minecraft:condition",
                 "property": "minecraft:component",
                 "predicate": "minecraft:custom_name",
-                "value": {"text": "Claymore"}
+                "value": {"text": "Claymore"},
+                "on_true": {"type": "minecraft:model", "model": "minecraft:item/claymore"}
             }
         }"#;
         let parsed = parse_vanilla_item_definition(
