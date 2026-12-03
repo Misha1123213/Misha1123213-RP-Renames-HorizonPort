@@ -92,7 +92,7 @@ impl Rename {
             && self.entity == other.entity
     }
 
-    pub fn matches_stack(&self, stack: &horizon_client::items::ItemStack) -> bool {
+    pub fn matches_stack(&self, stack: &horizon_client::items::ItemStack, max_damage: u32) -> bool {
         if !self.item.is_empty() && self.item != stack.item.as_ref() {
             return false;
         }
@@ -100,9 +100,7 @@ impl Rename {
             return false;
         }
         if let Some(range) = self.damage.as_deref() {
-            // Percent damage needs the item's max-damage component. Keep those
-            // entries visible until that component is available in this API.
-            if !range.contains('%') && !matches_number_list(range, stack.damage) {
+            if !matches_damage_list(range, stack.damage, max_damage) {
                 return false;
             }
         }
@@ -132,6 +130,29 @@ impl Rename {
         }
         true
     }
+}
+
+fn parse_damage_value(value: &str, max_damage: u32) -> Option<u32> {
+    if let Some(percent) = value.strip_suffix('%') {
+        Some(max_damage.saturating_mul(percent.parse::<u32>().ok()?) / 100)
+    } else {
+        value.parse::<u32>().ok()
+    }
+}
+
+fn matches_damage_list(list: &str, damage: u32, max_damage: u32) -> bool {
+    list.split(|c: char| c.is_whitespace() || c == ',')
+        .filter(|part| !part.is_empty())
+        .any(|part| {
+            if let Some((min, max)) = part.split_once('-') {
+                let lower = if min.is_empty() { Some(0) } else { parse_damage_value(min, max_damage) };
+                let upper = if max.is_empty() { None } else { parse_damage_value(max, max_damage) };
+                lower.is_some_and(|lo| damage >= lo)
+                    && upper.map_or(true, |hi| damage <= hi)
+            } else {
+                parse_damage_value(part, max_damage).is_some_and(|n| damage == n)
+            }
+        })
 }
 
 fn matches_number_list(list: &str, value: u32) -> bool {
@@ -167,10 +188,12 @@ pub fn current_renames(game: &mut crate::game::Game<'_>) -> Vec<Rename> {
     }
     drop(previous);
     match input {
-        Some(stack) => all
-            .into_iter()
-            .filter(|rename| rename.matches_stack(&stack))
-            .collect(),
+        Some(stack) => {
+            let max_damage = game.items().get(&stack.item).map_or(0, |info| info.max_damage);
+            all.into_iter()
+                .filter(|rename| rename.matches_stack(&stack, max_damage))
+                .collect()
+        },
         None => all,
     }
 }
@@ -838,6 +861,27 @@ mod tests {
     }
 
     #[test]
+    fn matches_percent_damage_ranges_against_item_max_damage() {
+        let rename = Rename {
+            item: "minecraft:diamond_sword".into(),
+            name: "Worn".into(),
+            name_pattern: None,
+            stack_size: None,
+            damage: Some("10%-50%".into()),
+            enchantment_ids: None,
+            enchantment_levels: None,
+            description: None,
+            entity: None,
+            preview_item: Some("minecraft:diamond_sword".into()),
+        };
+        let mut stack = horizon_client::items::ItemStack::new("minecraft:diamond_sword", 1);
+        stack.damage = 25;
+        assert!(rename.matches_stack(&stack, 100));
+        stack.damage = 55;
+        assert!(!rename.matches_stack(&stack, 100));
+    }
+
+    #[test]
     fn matches_cit_enchantment_ids_and_levels() {
         let rename = Rename {
             item: "minecraft:diamond_sword".into(),
@@ -855,9 +899,9 @@ mod tests {
         let mut data = Box::new(Default::default());
         data.enchantments.push((std::sync::Arc::from("minecraft:sharpness"), 4));
         stack.extra = Some(data);
-        assert!(rename.matches_stack(&stack));
+        assert!(rename.matches_stack(&stack, 0));
         stack.extra.as_mut().unwrap().enchantments[0].1 = 2;
-        assert!(!rename.matches_stack(&stack));
+        assert!(!rename.matches_stack(&stack, 0));
     }
 
     #[test]
