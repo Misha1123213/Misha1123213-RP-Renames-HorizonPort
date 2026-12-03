@@ -1173,50 +1173,73 @@ fn scan_zip_pack(path: &Path, out: &mut Vec<Rename>, seen_paths: &mut HashSet<St
         return;
     };
 
-    // Cache only small CEM JSON files so .jem roots can resolve nested .jpm
-    // references without extracting the archive.
+    let mut cem_model_files: HashMap<String, Vec<u8>> = HashMap::new();
+    let mut cem_property_files: HashMap<String, Vec<u8>> = HashMap::new();
+
+    // Defensive bounds for malformed or unexpectedly large user-supplied packs.
     let entry_count = archive.len().min(50_000);
-    let mut models: std::collections::HashMap<String, serde_json::Value> =
-        std::collections::HashMap::new();
     for index in 0..entry_count {
-        let Ok(mut entry) = archive.by_index(index) else { continue };
-        let name = entry.name().to_string();
-        if !name.starts_with("assets/") || !name.contains("/optifine/cem/") {
+        let Ok(mut entry) = archive.by_index(index) else {
+            continue;
+        };
+        let entry_path = entry.name().to_string();
+        let is_cit = is_cit_properties_path(&entry_path);
+        let is_cem_property = is_cem_properties_path(&entry_path);
+        let is_cem_model = entry_path.contains("/optifine/cem/")
+            && (entry_path.ends_with(".jem") || entry_path.ends_with(".jpm"));
+        if !is_cit && !is_cem_property && !is_cem_model {
             continue;
         }
-        if !(name.ends_with(".jem") || name.ends_with(".jpm")) || entry.size() > 1024 * 1024 {
+
+        // Property/model files are small. Refuse oversized entries rather than
+        // allocating arbitrary amounts of memory from a crafted ZIP archive.
+        if entry.size() > 1024 * 1024 {
             continue;
         }
         let mut bytes = Vec::new();
-        if entry.take(1024 * 1024 + 1).read_to_end(&mut bytes).is_ok()
-            && bytes.len() <= 1024 * 1024
+        if entry.take(1024 * 1024 + 1).read_to_end(&mut bytes).is_err()
+            || bytes.len() > 1024 * 1024
         {
-            if let Ok(json) = serde_json::from_slice::<serde_json::Value>(&bytes) {
-                models.insert(name, json);
+            continue;
+        }
+
+        if is_cit {
+            if seen_paths.insert(entry_path) {
+                out.extend(parse_properties(&decode_properties_bytes(&bytes)));
             }
+        } else if is_cem_model {
+            cem_model_files.insert(entry_path, bytes);
+        } else {
+            cem_property_files.insert(entry_path, bytes);
         }
     }
 
-    // Resolve texture properties through each .jem model before the generic
-    // property pass so the model's entity mapping takes precedence.
-    let mut model_entries: Vec<String> = models.keys()
-        .filter(|name| name.ends_with(".jem"))
-        .cloned()
+    // Resolve each JEM's JPM texture references against properties in this
+    // same archive before using the path-based fallback below.
+    let mut pack_cem_paths = HashSet::new();
+    let model_entries: Vec<(String, Vec<u8>)> = cem_model_files.iter()
+        .filter(|(path, _)| path.ends_with(".jem"))
+        .map(|(path, bytes)| (path.clone(), bytes.clone()))
         .collect();
-    model_entries.sort();
-    for model_path in model_entries {
-        let Some(model_json) = models.get(&model_path) else { continue };
-        let Some(cem_pos) = model_path.find("/optifine/cem/") else { continue };
-        let cem_prefix = format!("{}/optifine/cem/", &model_path[..cem_pos]);
-        let relative = &model_path[cem_pos + "/optifine/cem/".len()..];
+    for (model_path, bytes) in model_entries {
+        let Some(marker) = model_path.find("/optifine/cem/") else { continue };
+        let cem_root = &model_path[..marker + "/optifine/cem".len()];
+        let relative = &model_path[marker + "/optifine/cem/".len()..];
         let Some(entity) = cem_entity_from_model_name(relative) else { continue };
+        let Ok(json) = serde_json::from_slice::<serde_json::Value>(&bytes) else { continue };
+
         let mut textures = Vec::new();
         let mut visited = HashSet::new();
-        collect_cem_textures(model_json, &mut textures);
-        collect_cem_zip_model_json(
-            model_json, &models, &cem_prefix, &mut visited, &mut textures,
+        collect_cem_textures(&json, &mut textures);
+        collect_cem_model_json_from_map(
+            cem_root,
+            &json,
+            &cem_model_files,
+            &mut visited,
+            &mut textures,
         );
 
+        let namespace_root = &model_path[..marker];
         for texture in textures {
             let mut file_names = vec![format!("{texture}.properties")];
             if let Some(last) = texture.rsplit('/').next() {
@@ -1227,46 +1250,27 @@ fn scan_zip_pack(path: &Path, out: &mut Vec<Rename>, seen_paths: &mut HashSet<St
             }
             for base in ["optifine/random/entity", "optifine/mob"] {
                 for file_name in &file_names {
-                    let properties_path = format!("{}/{}{file_name}",
-                        &model_path[..cem_pos], base);
-                    let Ok(mut entry) = archive.by_name(&properties_path) else { continue };
-                    if entry.size() > 1024 * 1024 { continue; }
-                    let mut bytes = Vec::new();
-                    if entry.take(1024 * 1024 + 1).read_to_end(&mut bytes).is_ok()
-                        && bytes.len() <= 1024 * 1024
-                        && seen_paths.insert(properties_path.clone())
-                    {
-                        out.extend(parse_cem_properties(&decode_properties_bytes(&bytes), &entity));
+                    let property_path = format!("{namespace_root}/{base}/{file_name}");
+                    let Some(property_bytes) = cem_property_files.get(&property_path) else {
+                        continue;
+                    };
+                    if seen_paths.contains(&property_path) && !pack_cem_paths.contains(&property_path) {
+                        continue;
                     }
+                    seen_paths.insert(property_path.clone());
+                    pack_cem_paths.insert(property_path);
+                    out.extend(parse_cem_properties(&decode_properties_bytes(property_bytes), &entity));
                 }
             }
         }
     }
 
-    // Parse CIT and any CEM properties not resolved through model JSON.
-    for index in 0..entry_count {
-        let Ok(mut entry) = archive.by_index(index) else {
-            continue;
-        };
-        let entry_path = entry.name().to_string();
-        let is_cit = is_cit_properties_path(&entry_path);
-        let is_cem = is_cem_properties_path(&entry_path);
-        if !is_cit && !is_cem {
-            continue;
-        }
-        if entry.size() > 1024 * 1024 {
-            continue;
-        }
-        let mut bytes = Vec::new();
-        if entry.take(1024 * 1024 + 1).read_to_end(&mut bytes).is_ok()
-            && bytes.len() <= 1024 * 1024
-            && seen_paths.insert(entry_path.clone())
-        {
-            let text = decode_properties_bytes(&bytes);
-            if is_cit {
-                out.extend(parse_properties(&text));
-            } else if let Some(entity) = cem_entity_from_path(&entry_path) {
-                out.extend(parse_cem_properties(&text, &entity));
+    // Fallback for CEM packs that provide name properties but no usable JEM/JPM
+    // link (or use a non-standard model naming convention).
+    for (property_path, bytes) in cem_property_files {
+        if seen_paths.insert(property_path.clone()) {
+            if let Some(entity) = cem_entity_from_path(&property_path) {
+                out.extend(parse_cem_properties(&decode_properties_bytes(&bytes), &entity));
             }
         }
     }
