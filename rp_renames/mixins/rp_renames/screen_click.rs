@@ -1,24 +1,39 @@
-// Clicking a rename replaces the focused anvil name field through Horizon's
-// own station editor, preserving the normal menu update/network path.
-fn rp_renames_screen_click(
+// Capture physical mouse clicks before the vanilla anvil screen receives them.
+// The panel consumes both press and release so it cannot activate slots below it.
+fn rp_renames_mouse_button_pre(
     game: &mut crate::game::Game<'_>,
-    block: &str,
-    data: &[i32],
-    at: [f32; 2],
-    right: bool,
+    button: i32,
+    pressed: bool,
+    modifiers: u32,
+    canceled: &mut bool,
 ) {
     use std::sync::atomic::Ordering;
     use crate::game::rp_renames as m;
-    let _ = (block, data);
+    let _ = modifiers;
+
+    if !pressed {
+        if m::PANEL_MOUSE_DOWN.swap(false, Ordering::Relaxed) {
+            *canceled = true;
+        }
+        return;
+    }
     if !m::ANVIL_OPEN.load(Ordering::Relaxed) {
         return;
     }
-    let Some(panel) = *m::panel().lock().unwrap() else {
+    let Some(panel) = *m::panel() else {
         return;
     };
+    let at = [game.cursor.0 as f32, game.cursor.1 as f32];
     if !m::inside(panel, at) {
         return;
     }
+
+    m::PANEL_MOUSE_DOWN.store(true, Ordering::Relaxed);
+    *canceled = true;
+    if button != 0 {
+        return;
+    }
+
     let renames = m::current_renames(game);
     if renames.is_empty() {
         return;
@@ -30,21 +45,18 @@ fn rp_renames_screen_click(
         return;
     }
     let max_scroll = renames.len().saturating_sub(visible);
-    let scroll = (*m::scroll().lock().unwrap()).min(max_scroll);
+    let scroll = (*m::scroll()).min(max_scroll);
     let row = ((at[1] - list_top) / m::LINE_H) as usize;
     let idx = scroll + row;
     if idx >= renames.len() {
         return;
     }
-    if right || !game.station_typing() {
-        return;
-    }
-    *m::selected().lock().unwrap() = Some(idx);
-    let r = &renames[idx];
 
-    // Horizon's station editor exposes the same select-all + text insertion
-    // operations used by its native Ctrl+A and typing handlers. This updates
-    // the anvil result and sends the normal rename packet; no chat workaround.
+    *m::selected() = Some(idx);
+    let name = renames[idx].name.clone();
+
+    // Select all and type through Horizon's station editor. This triggers the
+    // normal anvil result update rather than sending a chat message.
     game.station_shortcut(horizon_client::clipboard::EditShortcut::SelectAll);
-    game.station_text(Some(&r.name), false);
+    game.station_text(Some(&name), false);
 }
