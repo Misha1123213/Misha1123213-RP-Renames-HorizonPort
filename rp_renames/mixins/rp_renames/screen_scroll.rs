@@ -4,7 +4,7 @@ fn rp_renames_scroll(
     scroll: [f64; 2],
     canceled: &mut bool,
 ) {
-    let m = crate::game::rp_renames;
+    use crate::game::rp_renames as m;
     if screen.menu != Some("minecraft:anvil") {
         return;
     }
