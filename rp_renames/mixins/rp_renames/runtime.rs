@@ -945,7 +945,7 @@ mod tests {
         };
         let mut stack = horizon_client::items::ItemStack::new("minecraft:diamond_sword", 3);
         stack.damage = 25;
-        assert!(rename.matches_stack(&stack));
+        assert!(rename.matches_stack(&stack, 100));
         stack.count = 1;
         assert!(!rename.matches_stack(&stack));
         stack.count = 3;
