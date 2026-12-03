@@ -70,6 +70,18 @@ pub struct Rename {
 }
 
 impl Rename {
+    pub fn same_definition(&self, other: &Self) -> bool {
+        self.item == other.item
+            && self.name == other.name
+            && self.name_pattern == other.name_pattern
+            && self.stack_size == other.stack_size
+            && self.damage == other.damage
+            && self.enchantment_ids == other.enchantment_ids
+            && self.enchantment_levels == other.enchantment_levels
+            && self.description == other.description
+            && self.entity == other.entity
+    }
+
     pub fn matches_stack(&self, item: &str, count: u32, damage: u32) -> bool {
         if !self.item.is_empty() && self.item != item {
             return false;
@@ -397,18 +409,43 @@ fn cem_entity_from_path(path: &str) -> Option<String> {
     let parts: Vec<&str> = path.split('/').collect();
     let index = parts.iter().position(|part| *part == "entity")
         .or_else(|| parts.iter().position(|part| *part == "mob"))?;
-    let raw = *parts.get(index + 1)?;
-    let model = raw.strip_suffix(".properties").unwrap_or(raw);
-    let entity = match model {
+    let folder = *parts.get(index + 1)?;
+    let file = parts.last()?.strip_suffix(".properties").unwrap_or(parts.last()?);
+    let entity = match folder {
         "bear" => "polar_bear",
-        "mooshroom" => "mooshroom",
+        "fish" => match file {
+            "cod" => "cod",
+            "salmon" => "salmon",
+            "pufferfish" | "puffer_fish_big" | "puffer_fish_medium" | "puffer_fish_small" => "pufferfish",
+            "tropical_a" | "tropical_b" | "tropical_fish_a" | "tropical_fish_b" => "tropical_fish",
+            _ => folder,
+        },
+        "skeleton" => match file {
+            "bogged" => "bogged",
+            "stray" => "stray",
+            "parched" => "parched",
+            _ => "skeleton",
+        },
+        "zombie" => match file {
+            "drowned" => "drowned",
+            "husk" => "husk",
+            "zombie_villager" => "zombie_villager",
+            _ => "zombie",
+        },
+        "piglin" => match file {
+            "zombified_piglin" => "zombified_piglin",
+            "piglin_brute" => "piglin_brute",
+            _ => "piglin",
+        },
+        "cat" if file == "ocelot" => "ocelot",
+        "cow" if file.contains("mooshroom") => "mooshroom",
+        "cow" => "cow",
         "puffer_fish_big" | "puffer_fish_medium" | "puffer_fish_small" => "pufferfish",
         "tropical_fish_a" | "tropical_fish_b" => "tropical_fish",
         "creeper_charge" | "creeper_armor" => "creeper",
         "cat_collar" => "cat",
         "wolf_collar" => "wolf",
         "sheep_wool" => "sheep",
-        "zombie" | "drowned" | "husk" | "zombie_villager" => model,
         other => other,
     };
     Some(format!("minecraft:{entity}"))
@@ -566,7 +603,7 @@ pub fn scan(config_dir: &Path) {
         out.extend(parse_renames_txt(&text));
     }
     out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then_with(|| a.item.cmp(&b.item)));
-    out.dedup_by(|a, b| a.item == b.item && a.name == b.name);
+    out.dedup_by(|a, b| a.same_definition(b));
     *store().lock().unwrap() = out;
 }
 
