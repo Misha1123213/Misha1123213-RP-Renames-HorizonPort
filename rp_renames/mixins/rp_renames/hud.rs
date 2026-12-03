@@ -45,14 +45,14 @@ fn rp_renames_hud(
     // This is an equipment-on-player preview, not yet the selected mob's CEM.
     if let Some(rename) = (*m::selected()).and_then(|index| renames.get(index)) {
         if rename.entity.is_some() {
-            game.draw_player_preview(
+            draw_cem_mob_preview(
+                game,
                 batch,
+                entity,
                 panel[0] + panel[2] - 48.0,
                 panel[1] + 2.0,
                 panel[0] + panel[2] - 4.0,
                 panel[1] + 38.0,
-                18.0,
-                0.0,
             );
         } else {
             let preview_item = rename.preview_item.as_deref().unwrap_or(&rename.item);
@@ -140,4 +140,100 @@ fn rp_renames_hud(
             false,
         );
     }
+}
+
+/// Render the selected CEM target with Horizon's own mob/CEM renderer.
+/// The CEM model and texture overrides are loaded from the active resource
+/// packs by Horizon, so this uses the same rendering path as in-world mobs.
+fn draw_cem_mob_preview(
+    game: &crate::game::Game<'_>,
+    batch: &mut horizon_client::mod_api::HudBatch,
+    entity: &str,
+    x0: f32,
+    y0: f32,
+    x1: f32,
+    y1: f32,
+) {
+    use horizon_core::geometry::Vec3;
+    use horizon_client::mobs::{Mob, cem_anim, render};
+    let Some(kind) = game.res.mob_types().get(entity).cloned() else {
+        game.native_text(
+            batch,
+            entity.rsplit(':').next().unwrap_or(entity),
+            [x0 + 2.0, y0 + 12.0],
+            0xFF_FF_FF_FF,
+            false,
+        );
+        return;
+    };
+
+    let mut mob = Mob::new(0, kind, Vec3::ZERO, 0.0);
+    mob.body_yaw = 180.0;
+    mob.previous_body_yaw = mob.body_yaw;
+    mob.head_yaw = mob.body_yaw;
+    mob.previous_head_yaw = mob.head_yaw;
+    mob.hurt_time = 0;
+    mob.death_time = 0;
+
+    let (cx, cy) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
+    let x_angle = ((cx - game.cursor.0) / 40.0).atan();
+    let y_angle = ((cy - game.cursor.1) / 40.0).atan();
+    mob.body_yaw = 180.0 + x_angle * 20.0;
+    mob.previous_body_yaw = mob.body_yaw;
+    mob.head_yaw = mob.body_yaw + x_angle * 20.0;
+    mob.previous_head_yaw = mob.head_yaw;
+    mob.head_pitch = -y_angle * 20.0;
+    mob.previous_head_pitch = mob.head_pitch;
+
+    let camera = glam::DVec3::ZERO;
+    let atlas = &game.gui.atlas;
+    let lookup = |name: &str| atlas.sprites.get(name).map(|r| [r.u0, r.v0, r.u1, r.v1]);
+    let mut verts = Vec::new();
+    cem_anim::in_gui(|| {
+        render::render_with(
+            &mob,
+            1.0,
+            camera,
+            &lookup,
+            240 | 240 << 8,
+            game.res.mob_data(),
+            &[],
+            &mut verts,
+        );
+    });
+
+    let height = mob.kind.height as f32;
+    let size = (y1 - y0) / height.max(1.0) * 0.82;
+    let gui = glam::Mat4::from_translation(glam::Vec3::new(cx, cy, 0.0))
+        * glam::Mat4::from_scale(glam::Vec3::new(size, size, -size))
+        * glam::Mat4::from_translation(glam::Vec3::new(0.0, height / 2.0 + 0.15, 0.0))
+        * glam::Mat4::from_rotation_z(std::f32::consts::PI)
+        * glam::Mat4::from_rotation_x((y_angle * 20.0).to_radians());
+    let mut quads: Vec<(f32, [[f32; 2]; 4], [[f32; 2]; 4], u32)> = Vec::new();
+    for q in verts.as_chunks::<4>().0 {
+        let p: [glam::Vec3; 4] =
+            std::array::from_fn(|i| gui.transform_point3(glam::Vec3::from_array(q[i].pos)));
+        let n = (p[1] - p[0]).cross(p[2] - p[0]);
+        if n.z >= 0.0 {
+            continue;
+        }
+        let n = n.normalize_or_zero();
+        let shade = (0.55 + 0.45 * -n.z - 0.15 * n.y).clamp(0.4, 1.0);
+        let c = q[0].color;
+        let ch = |shift: u32| ((((c >> shift) & 255) as f32 * shade) as u32) << shift;
+        let color = (c & 0xFF00_0000) | ch(0) | ch(8) | ch(16);
+        let depth = p.iter().map(|v| v.z).sum::<f32>() / 4.0;
+        quads.push((
+            depth,
+            p.map(|v| [v.x, v.y]),
+            std::array::from_fn(|i| q[i].uv),
+            color,
+        ));
+    }
+    quads.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let start = batch.vertices.len();
+    for (_, p, uv, color) in quads {
+        batch.quad(p, uv, color);
+    }
+    batch.clip_since(start, x0, y0, x1, y1);
 }
