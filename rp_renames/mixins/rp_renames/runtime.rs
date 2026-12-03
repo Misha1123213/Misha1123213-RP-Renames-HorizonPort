@@ -976,7 +976,7 @@ mod tests {
         stack.damage = 25;
         assert!(rename.matches_stack(&stack, 100, &std::collections::HashMap::new()));
         stack.damage = 55;
-        assert!(!rename.matches_stack(&stack, 100));
+        assert!(!rename.matches_stack(&stack, 100, &std::collections::HashMap::new()));
     }
 
     #[test]
@@ -997,9 +997,9 @@ mod tests {
         let mut data = Box::new(Default::default());
         data.enchantments.push((std::sync::Arc::from("minecraft:sharpness"), 4));
         stack.extra = Some(data);
-        assert!(rename.matches_stack(&stack, 0));
+        assert!(rename.matches_stack(&stack, 0, &std::collections::HashMap::new()));
         stack.extra.as_mut().unwrap().enchantments[0].1 = 2;
-        assert!(!rename.matches_stack(&stack, 0));
+        assert!(!rename.matches_stack(&stack, 0, &std::collections::HashMap::new()));
     }
 
     #[test]
@@ -1043,15 +1043,15 @@ mod tests {
         };
         let mut stack = horizon_client::items::ItemStack::new("minecraft:diamond_sword", 3);
         stack.damage = 25;
-        assert!(rename.matches_stack(&stack, 100));
+        assert!(rename.matches_stack(&stack, 100, &std::collections::HashMap::new()));
         stack.count = 1;
-        assert!(!rename.matches_stack(&stack, 100));
+        assert!(!rename.matches_stack(&stack, 100, &std::collections::HashMap::new()));
         stack.count = 3;
         stack.damage = 60;
-        assert!(!rename.matches_stack(&stack, 100));
+        assert!(!rename.matches_stack(&stack, 100, &std::collections::HashMap::new()));
         stack.item = std::sync::Arc::from("minecraft:stick");
         stack.damage = 25;
-        assert!(!rename.matches_stack(&stack, 100));
+        assert!(!rename.matches_stack(&stack, 100, &std::collections::HashMap::new()));
     }
 
     #[test]
