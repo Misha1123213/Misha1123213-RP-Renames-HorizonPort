@@ -804,6 +804,121 @@ fn parse_cem_properties(text: &str, entity: &str) -> Vec<Rename> {
     result
 }
 
+/// Collect OptiFine CEM texture paths from model JSON. CEM models can
+/// reference nested .jpm files; scanning every JSON model in optifine/cem
+/// also handles packs that split geometry across several files.
+fn collect_cem_textures(value: &serde_json::Value, out: &mut Vec<String>) {
+    match value {
+        serde_json::Value::Object(map) => {
+            for (key, child) in map {
+                if key == "texture" {
+                    if let Some(texture) = child.as_str() {
+                        let texture = texture.strip_suffix(".png").unwrap_or(texture);
+                        let texture = texture.strip_prefix("textures/entity/").unwrap_or(texture);
+                        if !texture.is_empty() && !out.iter().any(|existing| existing == texture) {
+                            out.push(texture.to_string());
+                        }
+                    }
+                }
+                collect_cem_textures(child, out);
+            }
+        }
+        serde_json::Value::Array(items) => {
+            for child in items {
+                collect_cem_textures(child, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn cem_entity_from_model_name(model: &str) -> Option<String> {
+    let model = model.rsplit('/').next()?.strip_suffix(".jem").unwrap_or(model);
+    let entity = match model {
+        "bear" => "polar_bear",
+        "horse" => "horse",
+        "horse_skeleton" => "skeleton_horse",
+        "horse_zombie" => "zombie_horse",
+        "zombie_pigman" | "zombified_piglin" => "zombified_piglin",
+        "pig_zombie" => "zombified_piglin",
+        "puffer_fish" | "pufferfish" => "pufferfish",
+        "tropical_fish" => "tropical_fish",
+        "mooshroom" => "mooshroom",
+        "villager" => "villager",
+        "iron_golem" => "iron_golem",
+        "snowman" | "snow_golem" => "snow_golem",
+        "enderdragon" => "ender_dragon",
+        "ocelot" => "ocelot",
+        "magma_cube" => "magma_cube",
+        "cave_spider" => "cave_spider",
+        "wither_skeleton" => "wither_skeleton",
+        "zombie_villager" => "zombie_villager",
+        other => other,
+    };
+    Some(format!("minecraft:{entity}"))
+}
+
+fn parse_cem_model_textures(
+    cem_root: &Path,
+    model_path: &Path,
+    out: &mut Vec<Rename>,
+    seen_paths: &mut HashSet<String>,
+) {
+    let Ok(bytes) = std::fs::read(model_path) else { return };
+    let Ok(json) = serde_json::from_slice::<serde_json::Value>(&bytes) else { return };
+    let Some(relative) = model_path.strip_prefix(cem_root).ok().and_then(|p| p.to_str()) else { return };
+    let Some(entity) = cem_entity_from_model_name(relative) else { return };
+    let mut textures = Vec::new();
+    collect_cem_textures(&json, &mut textures);
+
+    for texture in textures {
+        let file_name = format!("{texture}.properties");
+        for base in ["optifine/random/entity", "optifine/mob"] {
+            let properties_path = cem_root.parent().unwrap_or(cem_root)
+                .join(base).join(&file_name);
+            if !properties_path.is_file() {
+                continue;
+            }
+            let virtual_path = format!("{base}/{file_name}");
+            if !seen_paths.insert(virtual_path) {
+                continue;
+            }
+            if let Ok(bytes) = std::fs::read(&properties_path) {
+                out.extend(parse_cem_properties(&decode_properties_bytes(&bytes), &entity));
+            }
+        }
+    }
+}
+
+fn scan_cem_models(
+    assets: &Path,
+    out: &mut Vec<Rename>,
+    seen_paths: &mut HashSet<String>,
+) {
+    let cem_root = assets.join("optifine/cem");
+    let Ok(entries) = std::fs::read_dir(&cem_root) else { return };
+    fn walk(
+        cem_root: &Path,
+        dir: &Path,
+        out: &mut Vec<Rename>,
+        seen_paths: &mut HashSet<String>,
+    ) {
+        let Ok(entries) = std::fs::read_dir(dir) else { return };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                walk(cem_root, &path, out, seen_paths);
+            } else if path.extension().is_some_and(|ext| {
+                ext.eq_ignore_ascii_case("jem") || ext.eq_ignore_ascii_case("jpm")
+            }) {
+                parse_cem_model_textures(cem_root, &path, out, seen_paths);
+            }
+        }
+    }
+    let _ = entries;
+    walk(&cem_root, &cem_root, out, seen_paths);
+}
+
 fn scan_cem_dir(
     dir: &Path,
     virtual_dir: &str,
@@ -861,6 +976,7 @@ fn scan_pack_assets(assets: &Path, out: &mut Vec<Rename>, seen_paths: &mut HashS
             out,
             seen_paths,
         );
+        scan_cem_models(&root, out, seen_paths);
     }
 }
 
