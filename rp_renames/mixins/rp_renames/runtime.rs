@@ -1132,7 +1132,7 @@ fn walk_dir(
         } else if path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("properties"))
             && is_cit_properties_path(&virtual_path)
         {
-            if let Ok(bytes) = std::fs::read(&path) {
+            if let Some(bytes) = read_small_asset(&path) {
                 if seen_paths.insert(virtual_path) {
                     let text = decode_properties_bytes(&bytes);
                     out.extend(parse_properties(&text));
