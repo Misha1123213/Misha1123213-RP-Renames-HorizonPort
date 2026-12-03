@@ -415,6 +415,8 @@ mod tests {
         let parsed = parse_properties(
             "matchItems: minecraft:carrot_on_a_stick\nnbt.display.Name: pattern:Magic Carrot\n",
         )
+        .into_iter()
+        .next()
         .expect("valid CIT rename");
         assert_eq!(parsed.item, "minecraft:carrot_on_a_stick");
         assert_eq!(parsed.name, "Magic Carrot");
