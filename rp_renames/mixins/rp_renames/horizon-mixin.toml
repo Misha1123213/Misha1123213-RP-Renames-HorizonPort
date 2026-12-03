@@ -45,17 +45,17 @@ bindings = [
 ]
 
 [[injection]]
-id = "screen_click"
+id = "mouse_button_pre"
 kind = "HEAD"
-hook = "screen_click"
+hook = "mouse_button_pre"
 hook_version = 1
 helper = "screen_click.rs"
 bindings = [
   { name = "game", ty = "&mut crate::game::Game<'_>", value = "&mut *self" },
-  { name = "block", ty = "&str", value = "block" },
-  { name = "data", ty = "&[i32]", value = "data" },
-  { name = "at", ty = "[f32; 2]", value = "at" },
-  { name = "right", ty = "bool", value = "right" },
+  { name = "button", ty = "i32", value = "button" },
+  { name = "pressed", ty = "bool", value = "pressed" },
+  { name = "modifiers", ty = "u32", value = "modifiers" },
+  { name = "canceled", ty = "&mut bool", value = "&mut *canceled" },
 ]
 
 [[injection]]
