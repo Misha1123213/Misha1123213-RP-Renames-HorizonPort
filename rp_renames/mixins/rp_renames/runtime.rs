@@ -258,9 +258,10 @@ pub fn current_renames(game: &mut crate::game::Game<'_>) -> Vec<Rename> {
     drop(previous);
     match input {
         Some(stack) => {
-            let max_damage = game.items().get(&stack.item).map_or(0, |info| info.max_damage);
+            let items = game.items();
+            let max_damage = items.get(&stack.item).map_or(0, |info| info.max_damage);
             all.into_iter()
-                .filter(|rename| rename.matches_stack(&stack, max_damage, &game.items().item_tags))
+                .filter(|rename| rename.matches_stack(&stack, max_damage, &items.item_tags))
                 .collect()
         },
         None => all,
