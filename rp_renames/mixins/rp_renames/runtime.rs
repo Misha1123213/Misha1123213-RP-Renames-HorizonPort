@@ -844,7 +844,8 @@ fn is_cit_properties_path(path: &str) -> bool {
 fn is_cem_properties_path(path: &str) -> bool {
     path.ends_with(".properties")
         && (path.contains("/optifine/random/entity/")
-            || path.contains("/optifine/mob/"))
+            || path.contains("/optifine/mob/")
+            || path.contains("/etf/random/entity/"))
 }
 
 fn cem_entity_from_path(path: &str) -> Option<String> {
@@ -928,11 +929,40 @@ fn cem_preview_item(entity: &str) -> String {
     }
 }
 
+/// Split ETF's names.N value while preserving spaces inside quoted names.
+fn split_quoted_values(value: &str) -> Vec<String> {
+    let mut values = Vec::new();
+    let mut current = String::new();
+    let mut quoted = false;
+    let mut escaped = false;
+    for ch in value.chars() {
+        if escaped {
+            current.push(ch);
+            escaped = false;
+        } else if ch == '\\' && quoted {
+            current.push(ch);
+            escaped = true;
+        } else if ch == '"' {
+            quoted = !quoted;
+        } else if ch.is_whitespace() && !quoted {
+            if !current.is_empty() {
+                values.push(std::mem::take(&mut current));
+            }
+        } else {
+            current.push(ch);
+        }
+    }
+    if !current.is_empty() {
+        values.push(current);
+    }
+    values.into_iter().map(|name| unescape_property(&name)).collect()
+}
+
 fn parse_cem_properties(text: &str, entity: &str) -> Vec<Rename> {
     let mut skins = Vec::new();
     for line in property_logical_lines(text) {
         let Some((key, value)) = split_property(&line) else { continue };
-        if let Some(index) = key.strip_prefix("skins.") {
+        if let Some(index) = key.strip_prefix("skins.").or_else(|| key.strip_prefix("textures.")) {
             if !value.is_empty() {
                 skins.push((index.to_string(), value));
             }
@@ -940,40 +970,46 @@ fn parse_cem_properties(text: &str, entity: &str) -> Vec<Rename> {
     }
 
     let mut result = Vec::new();
-    let mut seen_skins: Vec<String> = Vec::new();
-    let mut seen_missing_skin = false;
+    let mut seen_rules: Vec<(Option<String>, String)> = Vec::new();
     for line in property_logical_lines(text) {
         let Some((key, value)) = split_property(&line) else { continue };
-        let Some(index) = key.strip_prefix("name.") else { continue };
+        let (index, multiple) = if let Some(index) = key.strip_prefix("name.") {
+            (index, false)
+        } else if let Some(index) = key.strip_prefix("names.") {
+            (index, true)
+        } else {
+            continue;
+        };
         if value.is_empty() {
             continue;
         }
         let skin = skins.iter()
             .find(|(skin_index, _)| skin_index == index)
             .map(|(_, skin)| skin.clone());
-        if let Some(skin_value) = skin.as_ref() {
-            if seen_skins.contains(skin_value) {
+        let names = if multiple {
+            split_quoted_values(&value)
+        } else {
+            vec![value.trim_matches('"').to_string()]
+        };
+        for pattern in names.into_iter().filter(|name| !name.is_empty()) {
+            let rule = (skin.clone(), pattern.clone());
+            if seen_rules.contains(&rule) {
                 continue;
             }
-            seen_skins.push(skin_value.clone());
-        } else if seen_missing_skin {
-            continue;
-        } else {
-            seen_missing_skin = true;
+            seen_rules.push(rule);
+            result.push(Rename {
+                item: "minecraft:name_tag".into(),
+                name: display_name_from_pattern(&pattern),
+                name_pattern: Some(pattern),
+                stack_size: None,
+                damage: None,
+                enchantment_ids: None,
+                enchantment_levels: None,
+                description: None,
+                entity: Some(entity.to_string()),
+                preview_item: Some(cem_preview_item(entity)),
+            });
         }
-
-        result.push(Rename {
-            item: "minecraft:name_tag".into(),
-            name: display_name_from_pattern(&value),
-            name_pattern: Some(value),
-            stack_size: None,
-            damage: None,
-            enchantment_ids: None,
-            enchantment_levels: None,
-            description: None,
-            entity: Some(entity.to_string()),
-            preview_item: Some(cem_preview_item(entity)),
-        });
     }
     result
 }
@@ -1374,6 +1410,14 @@ fn scan_pack_assets(assets: &Path, out: &mut Vec<Rename>, seen_paths: &mut HashS
         scan_cem_dir(
             &root.join("optifine/mob"),
             &format!("assets/{namespace}/optifine/mob"),
+            out,
+            seen_paths,
+        );
+        // ETF mirrors OptiFine's random-entity property syntax but also
+        // supports its own etf/random/entity directory.
+        scan_cem_dir(
+            &root.join("etf/random/entity"),
+            &format!("assets/{namespace}/etf/random/entity"),
             out,
             seen_paths,
         );
@@ -1976,6 +2020,18 @@ mod tests {
         assert_eq!(parsed[0].entity.as_deref(), Some("minecraft:cow"));
         assert_eq!(parsed[0].preview_item.as_deref(), Some("minecraft:cow_spawn_egg"));
         assert_eq!(parsed[1].name, "Blue");
+    }
+
+    #[test]
+    fn parses_etf_textures_and_multiple_quoted_entity_names() {
+        let parsed = parse_cem_properties(
+            "textures.1=2\\nnames.1=\\\"RoBro 3000\\\" \\\"Enclave Eyebot\\\"\\n",
+            "minecraft:allay",
+        );
+        assert_eq!(parsed.len(), 2);
+        assert_eq!(parsed[0].name, "RoBro 3000");
+        assert_eq!(parsed[1].name, "Enclave Eyebot");
+        assert!(is_cem_properties_path("assets/minecraft/etf/random/entity/allay/allay.properties"));
     }
 
     #[test]
