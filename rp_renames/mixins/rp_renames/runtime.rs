@@ -434,7 +434,7 @@ fn regex_example(pattern: &str) -> String {
                     }
                     if depth > 0 { i += 1; }
                 }
-                let group: String = chars[start..i].iter().collect();
+                let group: String = chars[start..i].iter().copied().collect();
                 out.push_str(&regex_example(&group));
                 if i < chars.len() { i += 1; }
             }
