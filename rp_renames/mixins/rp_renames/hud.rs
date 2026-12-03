@@ -49,12 +49,8 @@ fn rp_renames_hud(
             let y = panel[1] + 2.0;
             let start = batch.vertices.len();
             let stack = rename.preview_stack(game);
-            game.draw_item_model(batch, &stack, x + 10.0, y + 10.0);
-            let center = [x + 18.0, y + 18.0];
-            for vertex in &mut batch.vertices[start..] {
-                vertex.pos[0] = center[0] + (vertex.pos[0] - center[0]) * 2.0;
-                vertex.pos[1] = center[1] + (vertex.pos[1] - center[1]) * 2.0;
-            }
+            game.draw_item_model(batch, &stack, x + 8.0, y + 8.0);
+            batch.scale_since(start, x + 16.0, y + 16.0, 2.0, 2.0);
         }
     }
 
