@@ -870,7 +870,8 @@ fn collect_cem_model_json(
                 if key == "model" {
                     if let Some(model_ref) = child.as_str() {
                         if model_ref.ends_with(".jpm") {
-                            let relative = Path::new(model_ref);
+                            let relative = model_ref.strip_prefix("optifine/cem/").unwrap_or(model_ref);
+                            let relative = Path::new(relative.trim_start_matches("./"));
                             if !relative.components().any(|part| matches!(part, std::path::Component::ParentDir | std::path::Component::RootDir | std::path::Component::Prefix(_))) {
                                 let model_path = cem_root.join(relative);
                                 let key = model_path.to_string_lossy().to_string();
@@ -916,20 +917,28 @@ fn parse_cem_model_textures(
     collect_cem_model_json(cem_root, &json, &mut visited, &mut textures);
 
     for texture in textures {
-        let file_name = format!("{texture}.properties");
+        let mut file_names = vec![format!("{texture}.properties")];
+        if let Some(last) = texture.rsplit('/').next() {
+            let fallback = format!("{last}.properties");
+            if !file_names.contains(&fallback) {
+                file_names.push(fallback);
+            }
+        }
         for base in ["optifine/random/entity", "optifine/mob"] {
             let Some(namespace_root) = cem_root.parent().and_then(Path::parent) else { continue };
-            let properties_path = namespace_root.join(base).join(&file_name);
-            if !properties_path.is_file() {
-                continue;
-            }
-            let namespace = namespace_root.file_name().and_then(|name| name.to_str()).unwrap_or("");
-            let virtual_path = format!("assets/{namespace}/{base}/{file_name}");
-            if !seen_paths.insert(virtual_path) {
-                continue;
-            }
-            if let Ok(bytes) = std::fs::read(&properties_path) {
-                out.extend(parse_cem_properties(&decode_properties_bytes(&bytes), &entity));
+            for file_name in &file_names {
+                let properties_path = namespace_root.join(base).join(file_name);
+                if !properties_path.is_file() {
+                    continue;
+                }
+                let namespace = namespace_root.file_name().and_then(|name| name.to_str()).unwrap_or("");
+                let virtual_path = format!("assets/{namespace}/{base}/{file_name}");
+                if !seen_paths.insert(virtual_path) {
+                    continue;
+                }
+                if let Ok(bytes) = std::fs::read(&properties_path) {
+                    out.extend(parse_cem_properties(&decode_properties_bytes(&bytes), &entity));
+                }
             }
         }
     }
@@ -1068,7 +1077,8 @@ fn collect_cem_zip_model_json(
                 if key == "model" {
                     if let Some(model_ref) = child.as_str() {
                         if model_ref.ends_with(".jpm") && !model_ref.contains("..") {
-                            let relative = model_ref.trim_start_matches("./");
+                            let relative = model_ref.strip_prefix("optifine/cem/").unwrap_or(model_ref);
+                            let relative = relative.trim_start_matches("./");
                             let model_path = format!("{cem_prefix}{relative}");
                             if visited.insert(model_path.clone()) {
                                 if let Some(model_json) = models.get(&model_path) {
@@ -1145,18 +1155,26 @@ fn scan_zip_pack(path: &Path, out: &mut Vec<Rename>, seen_paths: &mut HashSet<St
         );
 
         for texture in textures {
-            let file_name = format!("{texture}.properties");
+            let mut file_names = vec![format!("{texture}.properties")];
+            if let Some(last) = texture.rsplit('/').next() {
+                let fallback = format!("{last}.properties");
+                if !file_names.contains(&fallback) {
+                    file_names.push(fallback);
+                }
+            }
             for base in ["optifine/random/entity", "optifine/mob"] {
-                let properties_path = format!("{}/{}{file_name}",
-                    &model_path[..cem_pos], base);
-                let Ok(mut entry) = archive.by_name(&properties_path) else { continue };
-                if entry.size() > 1024 * 1024 { continue; }
-                let mut bytes = Vec::new();
-                if entry.take(1024 * 1024 + 1).read_to_end(&mut bytes).is_ok()
-                    && bytes.len() <= 1024 * 1024
-                    && seen_paths.insert(properties_path.clone())
-                {
-                    out.extend(parse_cem_properties(&decode_properties_bytes(&bytes), &entity));
+                for file_name in &file_names {
+                    let properties_path = format!("{}/{}{file_name}",
+                        &model_path[..cem_pos], base);
+                    let Ok(mut entry) = archive.by_name(&properties_path) else { continue };
+                    if entry.size() > 1024 * 1024 { continue; }
+                    let mut bytes = Vec::new();
+                    if entry.take(1024 * 1024 + 1).read_to_end(&mut bytes).is_ok()
+                        && bytes.len() <= 1024 * 1024
+                        && seen_paths.insert(properties_path.clone())
+                    {
+                        out.extend(parse_cem_properties(&decode_properties_bytes(&bytes), &entity));
+                    }
                 }
             }
         }
