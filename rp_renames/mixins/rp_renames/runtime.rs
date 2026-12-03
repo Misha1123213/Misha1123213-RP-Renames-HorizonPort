@@ -874,12 +874,13 @@ fn parse_cem_model_textures(
     for texture in textures {
         let file_name = format!("{texture}.properties");
         for base in ["optifine/random/entity", "optifine/mob"] {
-            let properties_path = cem_root.parent().unwrap_or(cem_root)
-                .join(base).join(&file_name);
+            let Some(namespace_root) = cem_root.parent().and_then(Path::parent) else { continue };
+            let properties_path = namespace_root.join(base).join(&file_name);
             if !properties_path.is_file() {
                 continue;
             }
-            let virtual_path = format!("{base}/{file_name}");
+            let namespace = namespace_root.file_name().and_then(|name| name.to_str()).unwrap_or("");
+            let virtual_path = format!("assets/{namespace}/{base}/{file_name}");
             if !seen_paths.insert(virtual_path) {
                 continue;
             }
