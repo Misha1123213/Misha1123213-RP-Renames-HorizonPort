@@ -424,8 +424,8 @@ mod tests {
 
     #[test]
     fn ignores_properties_without_a_concrete_custom_name() {
-        assert!(parse_properties("items=minecraft:stick\n").is_none());
-        assert!(parse_properties("nbt.display.Name=.*\n").is_none());
+        assert!(parse_properties("items=minecraft:stick\n").is_empty());
+        assert!(parse_properties("nbt.display.Name=.*\n").is_empty());
     }
 
     #[test]
