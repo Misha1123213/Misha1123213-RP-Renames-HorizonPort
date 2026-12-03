@@ -43,10 +43,10 @@ jobs:
           mkdir -p horizon/crates/horizon-client/src/game/rp_renames
           cp rp_renames/mixins/rp_renames/*.rs horizon/crates/horizon-client/src/game/rp_renames/
           cat > horizon/crates/horizon-client/src/game/rp_renames/mod.rs <<'EOF'
+          include!("runtime.rs");
           pub(crate) mod click;
           pub(crate) mod hud;
           pub(crate) mod list;
-          pub(crate) mod runtime;
           pub(crate) mod screen_click;
           pub(crate) mod screen_closing;
           pub(crate) mod screen_opening;
