@@ -97,7 +97,7 @@ fn matches_number_list(list: &str, value: u32) -> bool {
                 let lower = if min.is_empty() { Some(0) } else { min.parse::<u32>().ok() };
                 let upper = if max.is_empty() { None } else { max.parse::<u32>().ok() };
                 lower.is_some_and(|lo| value >= lo)
-                    && upper.is_none_or(|hi| value <= hi)
+                    && upper.map_or(true, |hi| value <= hi)
             } else {
                 part.parse::<u32>().is_ok_and(|n| value == n)
             }
