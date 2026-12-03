@@ -1045,20 +1045,25 @@ fn scan_cem_models(
     assets: &Path,
     out: &mut Vec<Rename>,
     seen_paths: &mut HashSet<String>,
+    cem_variants: &mut HashMap<String, String>,
 ) {
     let cem_root = assets.join("optifine/cem");
     if !cem_root.is_dir() {
         return;
     }
     let namespace = assets.file_name().and_then(|name| name.to_str()).unwrap_or("");
-    let mut variants = HashMap::new();
 
-    fn collect_variants(cem_root: &Path, dir: &Path, variants: &mut HashMap<String, String>) {
+    fn collect_variants(
+        cem_root: &Path,
+        dir: &Path,
+        namespace: &str,
+        variants: &mut HashMap<String, String>,
+    ) {
         let Ok(entries) = std::fs::read_dir(dir) else { return };
         for entry in entries.flatten() {
             let path = entry.path();
             if path.is_dir() {
-                collect_variants(cem_root, &path, variants);
+                collect_variants(cem_root, &path, namespace, variants);
             } else if path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("properties")) {
                 let Some(relative) = path.strip_prefix(cem_root).ok().and_then(|p| p.to_str()) else {
                     continue;
@@ -1067,12 +1072,15 @@ fn scan_cem_models(
                 let Some(model_base) = relative.strip_suffix(".properties") else { continue };
                 if let Some(bytes) = read_small_asset(&path) {
                     let properties = decode_properties_bytes(&bytes);
-                    variants.extend(cem_model_variants(&properties, model_base));
+                    for (variant, entity) in cem_model_variants(&properties, model_base) {
+                        variants.entry(format!("assets/{namespace}/optifine/cem/{variant}"))
+                            .or_insert(entity);
+                    }
                 }
             }
         }
     }
-    collect_variants(&cem_root, &cem_root, &mut variants);
+    collect_variants(&cem_root, &cem_root, namespace, cem_variants);
 
     let mut pack_cem_paths = HashSet::new();
     fn walk(
@@ -1096,11 +1104,11 @@ fn scan_cem_models(
                 let relative = relative.replace('\\', "/");
                 let virtual_path = format!("assets/{namespace}/optifine/cem/{relative}");
                 if !seen_paths.contains(&virtual_path) && read_small_asset(&path).is_some() {
-                    seen_paths.insert(virtual_path);
+                    seen_paths.insert(virtual_path.clone());
                     parse_cem_model_textures(
                         cem_root,
                         &path,
-                        variants.get(&relative).map(String::as_str),
+                        variants.get(&virtual_path).map(String::as_str),
                         out,
                         seen_paths,
                         pack_cem_paths,
@@ -1109,7 +1117,7 @@ fn scan_cem_models(
             }
         }
     }
-    walk(&cem_root, &cem_root, namespace, &variants, out, seen_paths, &mut pack_cem_paths);
+    walk(&cem_root, &cem_root, namespace, cem_variants, out, seen_paths, &mut pack_cem_paths);
 }
 
 fn scan_cem_dir(
