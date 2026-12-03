@@ -381,11 +381,94 @@ fn split_property(line: &str) -> Option<(String, String)> {
     Some((unescape_property(key), unescape_property(rest)))
 }
 
+fn regex_example(pattern: &str) -> String {
+    let chars: Vec<char> = pattern.chars().collect();
+    let mut out = String::new();
+    let mut i = 0;
+    while i < chars.len() {
+        match chars[i] {
+            '^' | '$' => i += 1,
+            '.' if chars.get(i + 1) == Some(&'*') => i += 2,
+            '.' if chars.get(i + 1) == Some(&'+') => {
+                out.push('_');
+                i += 2;
+            }
+            '.' => {
+                out.push('_');
+                i += 1;
+            }
+            '\\' => {
+                i += 1;
+                if let Some(c) = chars.get(i).copied() {
+                    out.push(match c {
+                        'd' => '0',
+                        'D' => 'A',
+                        'w' => 'a',
+                        'W' => '!',
+                        's' => ' ',
+                        'S' => 'a',
+                        other => other,
+                    });
+                    i += 1;
+                }
+            }
+            '[' => {
+                i += 1;
+                let negated = chars.get(i) == Some(&'^');
+                if negated { i += 1; }
+                let first = chars.get(i).copied().unwrap_or('_');
+                let chosen = if negated && first == 'a' { 'b' } else if negated { 'a' } else { first };
+                out.push(chosen);
+                while i < chars.len() && chars[i] != ']' { i += 1; }
+                if i < chars.len() { i += 1; }
+            }
+            '(' => {
+                i += 1;
+                let start = i;
+                let mut depth = 1usize;
+                while i < chars.len() && depth > 0 {
+                    match chars[i] {
+                        '(' => depth += 1,
+                        ')' => depth -= 1,
+                        _ => {}
+                    }
+                    if depth > 0 { i += 1; }
+                }
+                let group: String = chars[start..i].iter().collect();
+                out.push_str(&regex_example(&group));
+                if i < chars.len() { i += 1; }
+            }
+            '|' => break,
+            '*' | '?' => {
+                out.pop();
+                i += 1;
+            }
+            '+' => i += 1,
+            '{' => {
+                i += 1;
+                let start = i;
+                while i < chars.len() && chars[i] != '}' { i += 1; }
+                let bounds: String = chars[start..i].iter().collect();
+                let minimum = bounds.split(',').next().unwrap_or("").parse::<usize>().unwrap_or(1);
+                if let Some(last) = out.chars().last() {
+                    for _ in 1..minimum.min(16) { out.push(last); }
+                }
+                if i < chars.len() { i += 1; }
+            }
+            c => {
+                out.push(c);
+                i += 1;
+            }
+        }
+    }
+    out
+}
+
 fn display_name_from_pattern(pattern: &str) -> String {
     if let Some(value) = pattern.strip_prefix("ipattern:").or_else(|| pattern.strip_prefix("pattern:")) {
         value.replace('*', "").replace('?', "_")
     } else if let Some(value) = pattern.strip_prefix("iregex:").or_else(|| pattern.strip_prefix("regex:")) {
-        value.replace(".*", "").replace(".+", "_")
+        regex_example(value)
     } else {
         pattern.to_string()
     }
@@ -1022,6 +1105,12 @@ mod tests {
         assert!(rename.matches_stack(&stack, 0, &std::collections::HashMap::new()));
         stack.extra.as_mut().unwrap().enchantments[0].1 = 2;
         assert!(!rename.matches_stack(&stack, 0, &std::collections::HashMap::new()));
+    }
+
+    #[test]
+    fn derives_readable_examples_from_common_regex_patterns() {
+        assert_eq!(display_name_from_pattern("regex:.*(Ruby|Sapphire).*"), "Ruby");
+        assert_eq!(display_name_from_pattern("iregex:^Sword[0-9]+$"), "Sword0");
     }
 
     #[test]
