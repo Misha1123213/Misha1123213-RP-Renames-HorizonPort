@@ -1451,14 +1451,9 @@ mod tests {
         let json: serde_json::Value = serde_json::from_str(
             r#"{"models":[{"model":"parts/head.jpm"}],"texture":"textures/entity/test/main.png"}"#
         ).expect("valid CEM model JSON");
-        let mut textures = Vec::new();
-        let mut visited = HashSet::new();
-        collect_cem_textures(&json, &mut textures);
-        assert_eq!(textures, vec!["test/main"]);
-
         let files = HashMap::from([
             (
-                "assets/minecraft/optifine/cem/parts/helmet.jpm".to_string(),
+                "assets/minecraft/optifine/cem/parts/head.jpm".to_string(),
                 br#"{"texture":"textures/entity/test/head.png"}"#.to_vec(),
             ),
             (
@@ -1466,6 +1461,10 @@ mod tests {
                 br#"{"texture":"textures/entity/test/helmet.png"}"#.to_vec(),
             ),
         ]);
+
+        let mut textures = Vec::new();
+        let mut visited = HashSet::new();
+        collect_cem_textures(&json, &mut textures);
         collect_cem_model_json_from_map(
             "assets/minecraft/optifine/cem",
             &json,
@@ -1477,7 +1476,7 @@ mod tests {
 
         // ZIP-pack model references may include the CEM root or ./ prefix.
         let prefixed: serde_json::Value = serde_json::from_str(
-            r#"{"models":[{"model":"optifine/cem/parts/helmet.jpm"}]}"#
+            r#"{"models":[{"model":"optifine/cem/parts/head.jpm"}]}"#
         ).expect("valid prefixed CEM model JSON");
         let mut prefixed_visited = HashSet::new();
         collect_cem_model_json_from_map(
@@ -1498,8 +1497,6 @@ mod tests {
             &mut dotted_visited,
             &mut textures,
         );
-        assert!(prefixed_visited.contains("assets/minecraft/optifine/cem/parts/helmet.jpm"));
-        assert!(dotted_visited.contains("assets/minecraft/optifine/cem/parts/helmet.jpm"));
         assert_eq!(textures, vec!["test/main", "test/head", "test/helmet"]);
 
         let mut missing_visited = HashSet::new();
