@@ -56,6 +56,14 @@ jobs:
             printf '\nmod rp_renames;\n' >> horizon/crates/horizon-client/src/game.rs
           fi
 
+      - name: Parse all injected Rust modules
+        shell: bash
+        run: |
+          for file in horizon/crates/horizon-client/src/game/rp_renames/*.rs; do
+            echo "Parsing $file"
+            rustfmt --edition 2024 --emit stdout "$file" >/dev/null
+          done
+
       - name: Compile the injected Horizon module
         working-directory: horizon
         run: cargo check --locked -p horizon-client --bin horizon-client --no-default-features
