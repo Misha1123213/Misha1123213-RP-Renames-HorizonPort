@@ -170,6 +170,31 @@ fn draw_cem_mob_preview(
     let mut mob = Mob::new(0, kind, Vec3::ZERO, 0.0);
     // ETF/EMF select random textures and CEM models using the entity's name.
     mob.custom_name = Some(custom_name.to_string());
+
+    // A standalone preview mob has no world tick to choose ETF random
+    // textures. Seed the same selection pipeline with neutral surroundings;
+    // name-based rules (the important part for rename previews) still apply.
+    {
+        let data = game.res.mob_data();
+        let textures = data.random_textures.read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let seen = horizon_client::mobs::random_textures::Seen {
+            biome: None,
+            y: 64,
+            blocks: Vec::new(),
+            moon_phase: 0,
+            day_time: 0,
+            weather: horizon_optifine::random::Weather::Clear,
+        };
+        horizon_client::mobs::random_textures::choose(
+            &mut mob,
+            &textures,
+            data,
+            Some(seen),
+            0,
+        );
+    }
+
     mob.body_yaw = 180.0;
     mob.previous_body_yaw = mob.body_yaw;
     mob.head_yaw = mob.body_yaw;
