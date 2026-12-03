@@ -1042,7 +1042,8 @@ fn scan_cem_models(
                 };
                 let relative = relative.replace('\\', "/");
                 let virtual_path = format!("assets/{namespace}/optifine/cem/{relative}");
-                if seen_paths.insert(virtual_path) {
+                if !seen_paths.contains(&virtual_path) && read_small_asset(&path).is_some() {
+                    seen_paths.insert(virtual_path);
                     parse_cem_model_textures(cem_root, &path, out, seen_paths, pack_cem_paths);
                 }
             }
