@@ -346,8 +346,8 @@ pub fn scan(config_dir: &Path) {
     if let Ok(text) = std::fs::read_to_string(&fallback) {
         out.extend(parse_renames_txt(&text));
     }
-    out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
-    out.dedup_by(|a, b| a.name == b.name);
+    out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then_with(|| a.item.cmp(&b.item)));
+    out.dedup_by(|a, b| a.item == b.item && a.name == b.name);
     *store().lock().unwrap() = out;
 }
 
