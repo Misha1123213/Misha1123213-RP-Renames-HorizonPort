@@ -130,6 +130,47 @@ impl Rename {
         }
         true
     }
+
+    /// Build the same representative stack the original CIT list previews:
+    /// first stack-size/damage/enchantment values from their property ranges.
+    pub fn preview_stack(&self, game: &crate::game::Game<'_>) -> horizon_client::items::ItemStack {
+        let item = self.preview_item.as_deref().unwrap_or(&self.item);
+        let count = self.stack_size.as_deref()
+            .and_then(first_cit_value)
+            .and_then(|value| value.parse::<u32>().ok())
+            .filter(|count| (1..=64).contains(count))
+            .unwrap_or(1);
+        let mut stack = horizon_client::items::ItemStack::new(item, count);
+
+        if self.entity.is_none() {
+            let max_damage = game.items().get(&stack.item).map_or(0, |info| info.max_damage);
+            if let Some(value) = self.damage.as_deref().and_then(first_cit_value) {
+                if let Some(damage) = parse_damage_value(value, max_damage) {
+                    stack.damage = damage;
+                }
+            }
+            if let Some(id) = self.enchantment_ids.as_deref().and_then(first_cit_value) {
+                if !id.is_empty() {
+                    let id = if id.contains(':') { id.to_string() } else { format!("minecraft:{id}") };
+                    let level = self.enchantment_levels.as_deref()
+                        .and_then(first_cit_value)
+                        .and_then(|value| value.parse::<u32>().ok())
+                        .filter(|level| *level > 0)
+                        .unwrap_or(1);
+                    let mut data = Box::new(Default::default());
+                    data.enchantments.push((std::sync::Arc::from(id), level));
+                    stack.extra = Some(data);
+                }
+            }
+        }
+        stack
+    }
+}
+
+fn first_cit_value(value: &str) -> Option<&str> {
+    let first = value.split(|c: char| c.is_whitespace() || c == ',').next()?;
+    let first = first.split_once('-').map_or(first, |(minimum, _)| minimum);
+    (!first.is_empty()).then_some(first)
 }
 
 fn parse_damage_value(value: &str, max_damage: u32) -> Option<u32> {
