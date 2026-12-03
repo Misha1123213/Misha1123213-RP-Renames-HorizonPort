@@ -6,7 +6,7 @@ fn rp_renames_hud(
     corners: &mut horizon_client::mod_api::Corners,
 ) {
     use std::sync::atomic::Ordering;
-    let m = crate::game::rp_renames;
+    use crate::game::rp_renames as m;
 
     if !game.native_on(m::ID) || !m::ANVIL_OPEN.load(Ordering::Relaxed) {
         return;
