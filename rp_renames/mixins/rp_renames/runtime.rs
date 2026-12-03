@@ -51,10 +51,12 @@ fn last_input() -> &'static Mutex<Option<(String, u32, u32)>> {
 }
 
 pub static ANVIL_OPEN: AtomicBool = AtomicBool::new(false);
+pub static PANEL_MOUSE_DOWN: AtomicBool = AtomicBool::new(false);
 static SCANNED: AtomicBool = AtomicBool::new(false);
 
 pub fn reset_scan() {
     SCANNED.store(false, Ordering::Relaxed);
+    PANEL_MOUSE_DOWN.store(false, Ordering::Relaxed);
 }
 
 // --- the rename data -----------------------------------------------------------
