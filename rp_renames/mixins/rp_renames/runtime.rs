@@ -3,7 +3,7 @@
 // Collects CIT renames from resource packs and shows them at the anvil.
 
 use std::io::Read;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 
