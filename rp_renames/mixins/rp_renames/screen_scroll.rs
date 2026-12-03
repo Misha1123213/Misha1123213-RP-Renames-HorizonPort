@@ -8,7 +8,7 @@ fn rp_renames_scroll(
     if screen.menu != Some("minecraft:anvil") {
         return;
     }
-    let Some(panel) = *m::panel() else {
+    let Some(panel) = *m::panel().lock().unwrap() else {
         return;
     };
     if !m::inside(panel, screen.mouse) {
