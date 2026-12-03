@@ -866,6 +866,28 @@ fn cem_entity_from_model_name(model: &str) -> Option<String> {
     Some(format!("minecraft:{entity}"))
 }
 
+fn cem_model_variants(properties: &str, model_base: &str) -> HashMap<String, String> {
+    let Some(entity) = cem_entity_from_model_name(&format!("{model_base}.jem")) else {
+        return HashMap::new();
+    };
+    let mut variants = HashMap::new();
+    for line in property_logical_lines(properties) {
+        let Some((key, value)) = split_property(&line) else { continue };
+        if !key.starts_with("models.") {
+            continue;
+        }
+        for index in value.split(|c: char| c.is_whitespace() || c == ',') {
+            let Ok(index) = index.parse::<u32>() else { continue };
+            if index == 0 {
+                continue;
+            }
+            let suffix = if index == 1 { String::new() } else { index.to_string() };
+            variants.insert(format!("{model_base}{suffix}.jem"), entity.clone());
+        }
+    }
+    variants
+}
+
 fn collect_cem_model_json(
     cem_root: &Path,
     json: &serde_json::Value,
@@ -970,6 +992,7 @@ fn collect_cem_model_json_from_map(
 fn parse_cem_model_textures(
     cem_root: &Path,
     model_path: &Path,
+    entity_override: Option<&str>,
     out: &mut Vec<Rename>,
     seen_paths: &mut HashSet<String>,
     pack_cem_paths: &mut HashSet<String>,
@@ -978,7 +1001,9 @@ fn parse_cem_model_textures(
     let Ok(json) = serde_json::from_slice::<serde_json::Value>(&bytes) else { return };
     let Some(relative) = model_path.strip_prefix(cem_root).ok().and_then(|p| p.to_str()) else { return };
     let relative = relative.replace('\\', "/");
-    let Some(entity) = cem_entity_from_model_name(&relative) else { return };
+    let entity = entity_override.map(str::to_string)
+        .or_else(|| cem_entity_from_model_name(&relative));
+    let Some(entity) = entity else { return };
     let mut textures = Vec::new();
     let mut visited = HashSet::new();
     collect_cem_textures(&json, &mut textures);
@@ -1046,7 +1071,14 @@ fn scan_cem_models(
                 let virtual_path = format!("assets/{namespace}/optifine/cem/{relative}");
                 if !seen_paths.contains(&virtual_path) && read_small_asset(&path).is_some() {
                     seen_paths.insert(virtual_path);
-                    parse_cem_model_textures(cem_root, &path, out, seen_paths, pack_cem_paths);
+                    parse_cem_model_textures(
+                        cem_root,
+                        &path,
+                        variants.get(&relative).map(String::as_str),
+                        out,
+                        seen_paths,
+                        pack_cem_paths,
+                    );
                 }
             }
         }
