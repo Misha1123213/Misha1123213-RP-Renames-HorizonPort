@@ -453,6 +453,16 @@ fn cem_entity_from_path(path: &str) -> Option<String> {
     Some(format!("minecraft:{entity}"))
 }
 
+fn cem_preview_item(entity: &str) -> String {
+    match entity {
+        "minecraft:iron_golem"
+        | "minecraft:snow_golem"
+        | "minecraft:ender_dragon"
+        | "minecraft:wither" => "minecraft:name_tag".into(),
+        _ => format!("{}_spawn_egg", entity),
+    }
+}
+
 fn parse_cem_properties(text: &str, entity: &str) -> Vec<Rename> {
     let mut skins = Vec::new();
     for line in property_logical_lines(text) {
@@ -492,7 +502,7 @@ fn parse_cem_properties(text: &str, entity: &str) -> Vec<Rename> {
             enchantment_levels: None,
             description: None,
             entity: Some(entity.to_string()),
-            preview_item: Some(format!("{}_spawn_egg", entity)),
+            preview_item: Some(cem_preview_item(entity)),
         });
     }
     result
