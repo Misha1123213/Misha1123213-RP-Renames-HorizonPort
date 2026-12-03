@@ -25,6 +25,10 @@ fn rp_renames_screen_click(
     }
     let list_top = panel[1] + 16.0;
     let visible = ((panel[3] - 20.0) / m::LINE_H).max(1.0) as usize;
+    let list_bottom = panel[1] + 16.0 + visible as f32 * m::LINE_H;
+    if at[1] < list_top || at[1] >= list_bottom {
+        return;
+    }
     let max_scroll = renames.len().saturating_sub(visible);
     let scroll = (*m::scroll()).min(max_scroll);
     let row = ((at[1] - list_top) / m::LINE_H) as usize;
