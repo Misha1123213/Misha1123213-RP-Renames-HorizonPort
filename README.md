@@ -7,14 +7,14 @@ A native Horizon port of the RP Renames resource-pack browser.
 - Scans only enabled resource packs from `options.txt`, highest priority first; the top-priority file wins when packs contain the same asset path.
 - Scans unpacked and ZIP resource packs without extracting archives.
 - Recognizes OptiFine, MCPatcher and CIT Resewn CIT directory layouts.
-- Parses `items` / `matchItems`, including multiple targets, Java `.properties` escaping/continuations, and component or legacy custom-name properties.
+- Parses `items` / `matchItems`, including multiple targets, Java `.properties` ISO-8859-1 decoding, escaping/continuations, and component or legacy custom-name properties.
 - Retains CIT custom-name patterns, stack-size ranges, damage ranges, enchantment IDs/levels and description metadata.
 - Filters the anvil list against the actual first input stack reported by Horizon, including item-tag expansion, stack-size ranges, absolute/percentage damage ranges, and enchantment ID/level predicates.
 - Draws resolved item icons and representative CIT preview stacks (count, damage and enchantments), plus a 32px enlarged selected-entry preview and CEM entity labels with spawn-egg icons.
 - Scans OptiFine `random/entity` and `mob` property paths for `name.N` / `skins.N` CEM rename entries.
 - Clicking a row selects all text in Horizon's native anvil rename editor and inserts the chosen name through its normal station update path.
 - Clears overlay state when a non-anvil screen opens.
-- Includes parser, CEM, active-pack-order, range and enchantment regression tests (not yet executed in the target SDK).
+- Includes parser, Java-properties encoding, CEM, active-pack-order, range and enchantment regression tests (not yet executed in the target SDK).
 
 ## Remaining work
 
