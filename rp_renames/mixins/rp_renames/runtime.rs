@@ -105,6 +105,21 @@ fn matches_number_list(list: &str, value: u32) -> bool {
     }
 }
 
+/// Current list for the anvil input stack, using Horizon's synced menu view.
+pub fn current_renames(game: &mut crate::game::Game<'_>) -> Vec<Rename> {
+    let all = store().lock().unwrap().clone();
+    let input = game
+        .native_menu_stacks()
+        .and_then(|mut slots| slots.drain(..).next().flatten());
+    match input {
+        Some(stack) => all
+            .into_iter()
+            .filter(|rename| rename.matches_stack(&stack.item, stack.count, stack.damage))
+            .collect(),
+        None => all,
+    }
+}
+
 pub fn short_item(item: &str) -> String {
     let n = item.rsplit(':').next().unwrap_or(item);
     if n.is_empty() {
