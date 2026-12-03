@@ -8,17 +8,17 @@ fn rp_renames_screen_opening(screen: &horizon_client::mod_api::NativeScreenView<
     if screen.menu != Some("minecraft:anvil") {
         m::reset_scan();
         m::ANVIL_OPEN.store(false, Ordering::Relaxed);
-        *m::rect() = None;
-        *m::panel() = None;
-        *m::selected() = None;
+        *m::rect().lock().unwrap() = None;
+        *m::panel().lock().unwrap() = None;
+        *m::selected().lock().unwrap() = None;
         return;
     }
 
     m::ANVIL_OPEN.store(true, Ordering::Relaxed);
-    *m::rect() = Some(screen.rect);
-    *m::panel() = None;
-    *m::scroll() = 0;
-    *m::selected() = None;
+    *m::rect().lock().unwrap() = Some(screen.rect);
+    *m::panel().lock().unwrap() = None;
+    *m::scroll().lock().unwrap() = 0;
+    *m::selected().lock().unwrap() = None;
 
     if let Ok(config_dir) = crate::game::Game::native_config_dir() {
         m::scan(&config_dir);
