@@ -610,9 +610,14 @@ fn cem_entity_from_path(path: &str) -> Option<String> {
 
 fn cem_preview_item(entity: &str) -> String {
     match entity {
-        "minecraft:iron_golem"
-        | "minecraft:snow_golem"
+        "minecraft:armor_stand"
+        | "minecraft:bat"
+        | "minecraft:elder_guardian"
         | "minecraft:ender_dragon"
+        | "minecraft:giant"
+        | "minecraft:illusioner"
+        | "minecraft:iron_golem"
+        | "minecraft:snow_golem"
         | "minecraft:wither" => "minecraft:name_tag".into(),
         _ => format!("{}_spawn_egg", entity),
     }
