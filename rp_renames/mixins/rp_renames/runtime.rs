@@ -175,9 +175,7 @@ impl Rename {
                         .and_then(|value| value.parse::<u32>().ok())
                         .filter(|level| *level > 0)
                         .unwrap_or(1);
-                    let mut data = Box::new(Default::default());
-                    data.enchantments.push((std::sync::Arc::from(id), level));
-                    stack.extra = Some(data);
+                    stack.data_mut().enchantments.push((std::sync::Arc::from(id), level));
                 }
             }
         }
@@ -1358,9 +1356,7 @@ mod tests {
             preview_item: Some("minecraft:diamond_sword".into()),
         };
         let mut stack = horizon_client::items::ItemStack::new("minecraft:diamond_sword", 1);
-        let mut data = Box::new(Default::default());
-        data.enchantments.push((std::sync::Arc::from("minecraft:sharpness"), 4));
-        stack.extra = Some(data);
+        stack.data_mut().enchantments.push((std::sync::Arc::from("minecraft:sharpness"), 4));
         assert!(rename.matches_stack(&stack, 0, &std::collections::HashMap::new()));
         stack.extra.as_mut().unwrap().enchantments[0].1 = 2;
         assert!(!rename.matches_stack(&stack, 0, &std::collections::HashMap::new()));
