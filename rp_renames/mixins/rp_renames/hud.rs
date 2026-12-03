@@ -44,7 +44,7 @@ fn rp_renames_hud(
     // gives a 32px detail preview without replacing the renderer or atlas.
     if let Some(rename) = (*m::selected()).and_then(|index| renames.get(index)) {
         let preview_item = rename.preview_item.as_deref().unwrap_or(&rename.item);
-        if !preview_item.is_empty() && !preview_item.starts_with('#') && preview_item != "*" {
+        if !preview_item.is_empty() && preview_item != "*" {
             let x = panel[0] + panel[2] - 36.0;
             let y = panel[1] + 2.0;
             let start = batch.vertices.len();
