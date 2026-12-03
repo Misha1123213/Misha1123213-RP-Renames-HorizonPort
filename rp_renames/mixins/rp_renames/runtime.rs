@@ -92,8 +92,18 @@ impl Rename {
             && self.entity == other.entity
     }
 
-    pub fn matches_stack(&self, stack: &horizon_client::items::ItemStack, max_damage: u32) -> bool {
-        if !self.item.is_empty() && self.item != stack.item.as_ref() {
+    pub fn matches_stack(
+        &self,
+        stack: &horizon_client::items::ItemStack,
+        max_damage: u32,
+        item_tags: &std::collections::HashMap<String, std::collections::HashSet<String>>,
+    ) -> bool {
+        if self.item.starts_with('#') {
+            let tag = &self.item[1..];
+            if !item_tags.get(tag).is_some_and(|members| members.contains(stack.item.as_ref())) {
+                return false;
+            }
+        } else if !self.item.is_empty() && self.item != stack.item.as_ref() {
             return false;
         }
         if self.stack_size.as_deref().is_some_and(|range| !matches_number_list(range, stack.count)) {
@@ -250,7 +260,7 @@ pub fn current_renames(game: &mut crate::game::Game<'_>) -> Vec<Rename> {
         Some(stack) => {
             let max_damage = game.items().get(&stack.item).map_or(0, |info| info.max_damage);
             all.into_iter()
-                .filter(|rename| rename.matches_stack(&stack, max_damage))
+                .filter(|rename| rename.matches_stack(&stack, max_damage, &game.items().item_tags))
                 .collect()
         },
         None => all,
@@ -420,7 +430,9 @@ pub fn parse_properties(text: &str) -> Vec<Rename> {
         if target.is_empty() || target == "air" || target == "minecraft:air" {
             continue;
         }
-        let normalized = if !target.contains(':') && !target.starts_with('#') {
+        let normalized = if target.starts_with('#') && !target[1..].contains(':') {
+            format!("#minecraft:{}", &target[1..])
+        } else if !target.contains(':') && !target.starts_with('#') {
             format!("minecraft:{target}")
         } else {
             target.to_string()
@@ -925,6 +937,28 @@ mod tests {
     }
 
     #[test]
+    fn matches_cit_item_tags_from_horizon_item_registry() {
+        let rename = Rename {
+            item: "#minecraft:axes".into(),
+            name: "Chopper".into(),
+            name_pattern: None,
+            stack_size: None,
+            damage: None,
+            enchantment_ids: None,
+            enchantment_levels: None,
+            description: None,
+            entity: None,
+            preview_item: None,
+        };
+        let stack = horizon_client::items::ItemStack::new("minecraft:diamond_axe", 1);
+        let tags = std::collections::HashMap::from([(
+            "minecraft:axes".to_string(),
+            std::collections::HashSet::from(["minecraft:diamond_axe".to_string()]),
+        )]);
+        assert!(rename.matches_stack(&stack, 0, &tags));
+    }
+
+    #[test]
     fn matches_percent_damage_ranges_against_item_max_damage() {
         let rename = Rename {
             item: "minecraft:diamond_sword".into(),
@@ -940,7 +974,7 @@ mod tests {
         };
         let mut stack = horizon_client::items::ItemStack::new("minecraft:diamond_sword", 1);
         stack.damage = 25;
-        assert!(rename.matches_stack(&stack, 100));
+        assert!(rename.matches_stack(&stack, 100, &std::collections::HashMap::new()));
         stack.damage = 55;
         assert!(!rename.matches_stack(&stack, 100));
     }
