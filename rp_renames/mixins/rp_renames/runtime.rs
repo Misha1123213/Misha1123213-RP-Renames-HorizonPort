@@ -947,13 +947,13 @@ mod tests {
         stack.damage = 25;
         assert!(rename.matches_stack(&stack, 100));
         stack.count = 1;
-        assert!(!rename.matches_stack(&stack));
+        assert!(!rename.matches_stack(&stack, 100));
         stack.count = 3;
         stack.damage = 60;
-        assert!(!rename.matches_stack(&stack));
+        assert!(!rename.matches_stack(&stack, 100));
         stack.item = std::sync::Arc::from("minecraft:stick");
         stack.damage = 25;
-        assert!(!rename.matches_stack(&stack));
+        assert!(!rename.matches_stack(&stack, 100));
     }
 
     #[test]
