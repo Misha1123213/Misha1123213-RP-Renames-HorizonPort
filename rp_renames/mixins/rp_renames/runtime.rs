@@ -464,7 +464,7 @@ fn scan_cem_dir(dir: &Path, out: &mut Vec<Rename>) {
         if path.is_dir() {
             scan_cem_dir(&path, out);
         } else if path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("properties")) {
-            let path_text = path.to_string_lossy().replace('\\\\', "/");
+            let path_text = path.to_string_lossy().replace('\\', "/");
             if let Some(entity) = cem_entity_from_path(&path_text) {
                 if let Ok(text) = std::fs::read_to_string(&path) {
                     out.extend(parse_cem_properties(&text, &entity));
@@ -699,6 +699,31 @@ mod tests {
         assert_eq!(parsed.enchantment_ids.as_deref(), Some("minecraft:sharpness"));
         assert_eq!(parsed.enchantment_levels.as_deref(), Some("2-5"));
         assert_eq!(parsed.description.as_deref(), Some("Forged for heroes"));
+    }
+
+    #[test]
+    fn parses_cem_names_and_entity_from_properties() {
+        let parsed = parse_cem_properties(
+            "skins.1=1\nname.1=pattern:Angry*\nskins.2=2\nname.2=iregex:.*Blue\n",
+            "minecraft:cow",
+        );
+        assert_eq!(parsed.len(), 2);
+        assert_eq!(parsed[0].item, "minecraft:name_tag");
+        assert_eq!(parsed[0].name, "Angry");
+        assert_eq!(parsed[0].entity.as_deref(), Some("minecraft:cow"));
+        assert_eq!(parsed[0].preview_item.as_deref(), Some("minecraft:cow_spawn_egg"));
+        assert_eq!(parsed[1].name, "Blue");
+    }
+
+    #[test]
+    fn recognizes_cem_property_locations_and_model_aliases() {
+        assert!(is_cem_properties_path("assets/minecraft/optifine/random/entity/cow/cow.properties"));
+        assert!(is_cem_properties_path("assets/minecraft/optifine/mob/zombie.properties"));
+        assert_eq!(
+            cem_entity_from_path("assets/minecraft/optifine/random/entity/bear/bear.properties").as_deref(),
+            Some("minecraft:polar_bear")
+        );
+        assert!(!is_cem_properties_path("assets/minecraft/optifine/cem/cow.jem"));
     }
 
     #[test]
