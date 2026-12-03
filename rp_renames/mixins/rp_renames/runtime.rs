@@ -305,17 +305,20 @@ pub fn parse_properties(text: &str) -> Vec<Rename> {
         return Vec::new();
     }
 
-    parsed_items.into_iter().map(|item| Rename {
-        item,
-        name: display_name.clone(),
-        name_pattern: Some(pattern.clone()),
-        stack_size: stack_size.clone(),
-        damage: damage.clone(),
-        enchantment_ids: enchantment_ids.clone(),
-        enchantment_levels: enchantment_levels.clone(),
-        description: description.clone(),
-        entity: None,
-        preview_item: Some(item.clone()),
+    parsed_items.into_iter().map(|item| {
+        let preview_item = Some(item.clone());
+        Rename {
+            item,
+            name: display_name.clone(),
+            name_pattern: Some(pattern.clone()),
+            stack_size: stack_size.clone(),
+            damage: damage.clone(),
+            enchantment_ids: enchantment_ids.clone(),
+            enchantment_levels: enchantment_levels.clone(),
+            description: description.clone(),
+            entity: None,
+            preview_item,
+        }
     }).collect()
 }
 
@@ -333,6 +336,7 @@ pub fn parse_renames_txt(text: &str) -> Vec<Rename> {
             if name.is_empty() {
                 None
             } else {
+                let preview_item = if item.is_empty() { None } else { Some(item.clone()) };
                 Some(Rename {
                     item,
                     name,
@@ -343,7 +347,7 @@ pub fn parse_renames_txt(text: &str) -> Vec<Rename> {
                     enchantment_levels: None,
                     description: None,
                     entity: None,
-                    preview_item: if item.is_empty() { None } else { Some(item.clone()) },
+                    preview_item,
                 })
             }
         })
