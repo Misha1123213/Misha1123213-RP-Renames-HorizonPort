@@ -28,7 +28,7 @@ A native Horizon port of the RP Renames resource-pack browser.
 
 ## Build and validation
 
-This repository contains Horizon mixin sources, not a standalone Cargo crate. The exact pinned Horizon revision (`fdc87aecdbd116bf1e08adcd062fcbaea8c2e2ca`) contains the `zip` 9.1.3 and `serde_json` 1.0.151 dependencies, the item-model drawing API, and the station editor methods used by this port. A native build against the launcher SDK is still required. The tests are added but have not yet been executed against the target Horizon SDK.
+This repository contains Horizon mixin sources, not a standalone Cargo crate. The exact pinned Horizon revision (`fdc87aecdbd116bf1e08adcd062fcbaea8c2e2ca`) contains the `zip` 9.1.3 and `serde_json` 1.0.151 dependencies, the item-model drawing API, and the station editor methods used by this port. The injected module passed `cargo check --locked -p horizon-client --bin horizon-client --no-default-features` in GitHub Actions on commit `0b63b85e839ec09ccf8b60fc8b2a6016f3971e7d`. CI now also runs the injected module's unit tests on each branch update. A launcher-native build, `.hmod` packaging, and in-game validation are still required.
 
 ## Test resource pack
 
