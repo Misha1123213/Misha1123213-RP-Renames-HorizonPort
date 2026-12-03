@@ -410,8 +410,10 @@ fn cem_entity_from_path(path: &str) -> Option<String> {
     let index = parts.iter().position(|part| *part == "entity")
         .or_else(|| parts.iter().position(|part| *part == "mob"))?;
     let folder = *parts.get(index + 1)?;
-    let file = parts.last()?.strip_suffix(".properties").unwrap_or(parts.last()?);
-    let entity = match folder {
+    let last = *parts.last()?;
+    let file = last.strip_suffix(".properties").unwrap_or(last);
+    let model = if parts[index] == "mob" { file } else { folder };
+    let entity = match model {
         "bear" => "polar_bear",
         "fish" => match file {
             "cod" => "cod",
