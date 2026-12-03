@@ -4,23 +4,24 @@ A native Horizon port of the RP Renames resource-pack browser.
 
 ## Current implementation
 
-- Detects CIT `.properties` files in unpacked resource packs.
-- Detects CIT files inside `.zip` resource packs without extracting the archive.
+- Scans unpacked and ZIP resource packs for CIT `.properties` files without extracting archives.
 - Recognizes OptiFine, MCPatcher and CIT Resewn CIT directory layouts.
-- Reads `items` / `matchItems`, OptiFine/CIT Resewn custom-name keys, Java `.properties` escapes and continuation lines.
-- Expands multi-item `items` / `matchItems` lists into separate previewable entries, normalizes bare vanilla IDs, and preserves same-named renames for different items.
-- Draws the resolved Minecraft item model icon beside each rename in the anvil list.
-- Includes regression tests for the property parser and ZIP entry path filter.
-- Clears the overlay state when a non-anvil screen is opened.
+- Parses `items` / `matchItems`, including multiple targets, Java `.properties` escaping/continuations, and component or legacy custom-name properties.
+- Retains CIT custom-name patterns, stack-size ranges, damage ranges, enchantment IDs/levels and description metadata.
+- Filters the anvil list against the actual first input stack reported by Horizon; numeric stack-size and non-percent damage ranges are checked.
+- Draws resolved item icons and displays CEM entity labels with spawn-egg icons.
+- Scans OptiFine `random/entity` and `mob` property paths for `name.N` / `skins.N` CEM rename entries.
+- Clicking a row selects all text in Horizon's native anvil rename editor and inserts the chosen name through its normal station update path.
+- Clears overlay state when a non-anvil screen opens.
+- Includes parser and range-matching regression tests (not yet executed in the target SDK).
 
-## Not implemented yet
+## Remaining work
 
-- Full CIT predicate handling (damage, enchantments, NBT, stack size, item tags and glob patterns).
-- Mapping CIT identifiers to actual game item objects.
-- A dedicated enlarged/rotating 3D item preview (the list currently draws standard 2D GUI item icons).
-- CEM parsing and entity previews.
-- Writing the selected rename into the anvil name field.
-- Resource-pack priority and active-pack filtering.
+- Full CIT matching: enchantment predicates, percentage damage, arbitrary NBT/components, item-tag expansion and exact regex matching.
+- Active resource-pack filtering and pack-priority resolution.
+- Complete CEM model-to-entity/texture association and a true rendered mob preview. Current CEM discovery is a property-path heuristic and uses spawn-egg icons.
+- Enlarged/rotating 3D item preview; current item icons are standard GUI item renders.
+- Favorites, search tabs, pagination and the full original RPRenames interaction layout.
 
 ## Build and validation
 
