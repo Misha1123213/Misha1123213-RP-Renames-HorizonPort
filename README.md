@@ -7,7 +7,7 @@ A native Horizon port of the RP Renames resource-pack browser.
 - Detects CIT `.properties` files in unpacked resource packs.
 - Detects CIT files inside `.zip` resource packs without extracting the archive.
 - Recognizes OptiFine, MCPatcher and CIT Resewn CIT directory layouts.
-- Reads `items` / `matchItems` and `nbt.display.Name` properties.
+- Reads `items` / `matchItems`, OptiFine/CIT Resewn custom-name keys, Java `.properties` escapes and continuation lines.
 - Draws the resolved Minecraft item model icon beside each rename in the anvil list.
 - Includes regression tests for the property parser and ZIP entry path filter.
 - Clears the overlay state when a non-anvil screen is opened.
@@ -23,7 +23,7 @@ A native Horizon port of the RP Renames resource-pack browser.
 
 ## Build and validation
 
-This repository contains Horizon mixin sources, not a standalone Cargo crate. The ZIP reader uses the `zip` crate already present in the inspected Horizon client source tree; the pinned target revision still needs a native build check. The tests are added but have not yet been executed against the target Horizon SDK.
+This repository contains Horizon mixin sources, not a standalone Cargo crate. The exact pinned Horizon revision (`fdc87aecdbd116bf1e08adcd062fcbaea8c2e2ca`) contains the `zip` 9.1.3 dependency and the item-model drawing API used by this port. A native build against the launcher SDK is still required. The tests are added but have not yet been executed against the target Horizon SDK.
 
 See the open implementation PR for the current incremental changes:
 https://github.com/Misha1123213/Misha1123213-RP-Renames-HorizonPort/pull/1
