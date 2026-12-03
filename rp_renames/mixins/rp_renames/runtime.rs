@@ -1474,11 +1474,29 @@ mod tests {
         let mut textures = Vec::new();
         let mut visited = HashSet::new();
         collect_cem_textures(&json, &mut textures);
-        // Texture references are also extracted from nested JPM files when a
-        // real pack is scanned; this assertion covers root texture normalization.
         assert_eq!(textures, vec!["test/main"]);
-        collect_cem_model_json(Path::new("/definitely-not-present"), &json, &mut visited, &mut textures);
-        assert!(visited.is_empty());
+
+        let files = HashMap::from([(
+            "assets/minecraft/optifine/cem/parts/head.jpm".to_string(),
+            br#"{"texture":"textures/entity/test/head.png"}"#.to_vec(),
+        )]);
+        collect_cem_model_json_from_map(
+            "assets/minecraft/optifine/cem",
+            &json,
+            &files,
+            &mut visited,
+            &mut textures,
+        );
+        assert_eq!(textures, vec!["test/main", "test/head"]);
+
+        let mut missing_visited = HashSet::new();
+        collect_cem_model_json(
+            Path::new("/definitely-not-present"),
+            &json,
+            &mut missing_visited,
+            &mut Vec::new(),
+        );
+        assert!(missing_visited.is_empty());
     }
 
     #[test]
