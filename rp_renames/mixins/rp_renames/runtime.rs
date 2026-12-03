@@ -669,7 +669,17 @@ pub fn scan(config_dir: &Path) {
     if let Ok(text) = std::fs::read_to_string(&fallback) {
         out.extend(parse_renames_txt(&text));
     }
-    out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then_with(|| a.item.cmp(&b.item)));
+    out.sort_by(|a, b| {
+        a.name.to_lowercase().cmp(&b.name.to_lowercase())
+            .then_with(|| a.item.cmp(&b.item))
+            .then_with(|| a.name_pattern.cmp(&b.name_pattern))
+            .then_with(|| a.stack_size.cmp(&b.stack_size))
+            .then_with(|| a.damage.cmp(&b.damage))
+            .then_with(|| a.enchantment_ids.cmp(&b.enchantment_ids))
+            .then_with(|| a.enchantment_levels.cmp(&b.enchantment_levels))
+            .then_with(|| a.description.cmp(&b.description))
+            .then_with(|| a.entity.cmp(&b.entity))
+    });
     out.dedup_by(|a, b| a.same_definition(b));
     *store().lock().unwrap() = out;
 }
