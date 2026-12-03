@@ -821,7 +821,6 @@ fn scan_cem_dir(
             scan_cem_dir(&path, &virtual_path, out, seen_paths);
         } else if path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("properties"))
             && is_cem_properties_path(&virtual_path)
-            && seen_paths.insert(virtual_path.clone())
         {
             if let Some(entity) = cem_entity_from_path(&virtual_path) {
                 if let Ok(bytes) = std::fs::read(&path) {
@@ -888,6 +887,46 @@ fn walk_dir(
                     let text = decode_properties_bytes(&bytes);
                     out.extend(parse_properties(&text));
                 }
+            }
+        }
+    }
+}
+
+fn scan_zip_pack(path: &Path, out: &mut Vec<Rename>, seen_paths: &mut HashSet<String>) {
+    let Ok(file) = std::fs::File::open(path) else {
+        return;
+    };
+    let Ok(mut archive) = zip::ZipArchive::new(file) else {
+        return;
+    };
+
+    // Defensive bounds for malformed or unexpectedly large user-supplied packs.
+    let entry_count = archive.len().min(50_000);
+    for index in 0..entry_count {
+        let Ok(mut entry) = archive.by_index(index) else {
+            continue;
+        };
+        let entry_path = entry.name().to_string();
+        let is_cit = is_cit_properties_path(&entry_path);
+        let is_cem = is_cem_properties_path(&entry_path);
+        if !is_cit && !is_cem {
+            continue;
+        }
+
+        // Property files are tiny. Refuse oversized entries rather than
+        // allocating arbitrary amounts of memory from a crafted ZIP archive.
+        if entry.size() > 1024 * 1024 {
+            continue;
+        }
+        let mut bytes = Vec::new();
+        if entry.take(1024 * 1024 + 1).read_to_end(&mut bytes).is_ok()
+            && seen_paths.insert(entry_path.clone())
+        {
+            let text = decode_properties_bytes(&bytes);
+            if is_cit {
+                out.extend(parse_properties(&text));
+            } else if let Some(entity) = cem_entity_from_path(&entry_path) {
+                out.extend(parse_cem_properties(&text, &entity));
             }
         }
     }
