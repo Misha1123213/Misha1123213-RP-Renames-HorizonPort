@@ -69,6 +69,10 @@ jobs:
         working-directory: horizon
         run: cargo check --locked -p horizon-client --bin horizon-client --no-default-features
 
+      - name: Run RP Renames parser and matching tests
+        working-directory: horizon
+        run: cargo test --locked -p horizon-client --bin horizon-client --no-default-features game::rp_renames::tests -- --nocapture
+
       - name: Run injected Horizon module unit tests
         working-directory: horizon
         run: cargo test --locked -p horizon-client --bin horizon-client --no-default-features
