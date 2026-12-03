@@ -289,6 +289,15 @@ pub fn current_renames(game: &mut crate::game::Game<'_>) -> Vec<Rename> {
 
 /// Java Properties.load(InputStream) decodes raw bytes as ISO-8859-1 before
 /// applying backslash escapes. Match that behavior instead of requiring UTF-8.
+fn read_small_asset(path: &Path) -> Option<Vec<u8>> {
+    let metadata = std::fs::metadata(path).ok()?;
+    if metadata.len() > 1024 * 1024 {
+        return None;
+    }
+    let bytes = std::fs::read(path).ok()?;
+    (bytes.len() <= 1024 * 1024).then_some(bytes)
+}
+
 fn decode_properties_bytes(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| char::from(*byte)).collect()
 }
@@ -880,7 +889,7 @@ fn collect_cem_model_json(
                                 let model_path = cem_root.join(relative);
                                 let key = model_path.to_string_lossy().to_string();
                                 if !visited.contains(&key) {
-                                    if let Ok(bytes) = std::fs::read(&model_path) {
+                                    if let Some(bytes) = read_small_asset(&model_path) {
                                         visited.insert(key);
                                         if let Ok(model_json) = serde_json::from_slice::<serde_json::Value>(&bytes) {
                                             collect_cem_textures(&model_json, textures);
@@ -963,7 +972,7 @@ fn parse_cem_model_textures(
     seen_paths: &mut HashSet<String>,
     pack_cem_paths: &mut HashSet<String>,
 ) {
-    let Ok(bytes) = std::fs::read(model_path) else { return };
+    let Some(bytes) = read_small_asset(model_path) else { return };
     let Ok(json) = serde_json::from_slice::<serde_json::Value>(&bytes) else { return };
     let Some(relative) = model_path.strip_prefix(cem_root).ok().and_then(|p| p.to_str()) else { return };
     let relative = relative.replace('\\', "/");
@@ -993,7 +1002,7 @@ fn parse_cem_model_textures(
                 if seen_paths.contains(&virtual_path) && !pack_cem_paths.contains(&virtual_path) {
                     continue;
                 }
-                if let Ok(bytes) = std::fs::read(&properties_path) {
+                if let Some(bytes) = read_small_asset(&properties_path) {
                     seen_paths.insert(virtual_path.clone());
                     pack_cem_paths.insert(virtual_path);
                     out.extend(parse_cem_properties(&decode_properties_bytes(&bytes), &entity));
@@ -1061,7 +1070,7 @@ fn scan_cem_dir(
             && is_cem_properties_path(&virtual_path)
         {
             if let Some(entity) = cem_entity_from_path(&virtual_path) {
-                if let Ok(bytes) = std::fs::read(&path) {
+                if let Some(bytes) = read_small_asset(&path) {
                     if seen_paths.insert(virtual_path.clone()) {
                         let text = decode_properties_bytes(&bytes);
                         out.extend(parse_cem_properties(&text, &entity));
