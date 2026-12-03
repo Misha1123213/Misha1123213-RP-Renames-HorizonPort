@@ -16,7 +16,7 @@ fn rp_renames_hud(
         return;
     };
     let screen_w = corners
-        .place(horizon_client_lib::extras_hud::Corner::TopRight, 0.0, 0.0)
+        .place(horizon_client::extras::Corner::TopRight, 0.0, 0.0)
         .0
         + 8.0;
     let panel = m::panel_rect(anvil, screen_w);
