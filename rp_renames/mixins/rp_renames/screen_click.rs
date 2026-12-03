@@ -19,7 +19,7 @@ fn rp_renames_screen_click(
     if !m::inside(panel, at) {
         return;
     }
-    let renames = m::store().lock().unwrap().clone();
+    let renames = m::current_renames(game);
     if renames.is_empty() {
         return;
     }
