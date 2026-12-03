@@ -99,7 +99,7 @@ fn rp_renames_hud(
         // Empty/unknown item identifiers still leave the rename text selectable.
         let preview_item = r.preview_item.as_deref().unwrap_or(&r.item);
         if !preview_item.is_empty() && !preview_item.starts_with('#') && preview_item != "*" {
-            let stack = horizon_client::mod_api::ItemStack::new(preview_item, 1);
+            let stack = r.preview_stack(game);
             game.draw_item_model(batch, &stack, panel[0] + 4.0, y);
         }
 
