@@ -909,6 +909,7 @@ fn parse_cem_model_textures(
     model_path: &Path,
     out: &mut Vec<Rename>,
     seen_paths: &mut HashSet<String>,
+    pack_cem_paths: &mut HashSet<String>,
 ) {
     let Ok(bytes) = std::fs::read(model_path) else { return };
     let Ok(json) = serde_json::from_slice::<serde_json::Value>(&bytes) else { return };
@@ -954,27 +955,30 @@ fn scan_cem_models(
     seen_paths: &mut HashSet<String>,
 ) {
     let cem_root = assets.join("optifine/cem");
-    let Ok(entries) = std::fs::read_dir(&cem_root) else { return };
+    if !cem_root.is_dir() {
+        return;
+    }
+    let mut pack_cem_paths = HashSet::new();
     fn walk(
         cem_root: &Path,
         dir: &Path,
         out: &mut Vec<Rename>,
         seen_paths: &mut HashSet<String>,
+        pack_cem_paths: &mut HashSet<String>,
     ) {
         let Ok(entries) = std::fs::read_dir(dir) else { return };
         for entry in entries.flatten() {
             let path = entry.path();
             if path.is_dir() {
-                walk(cem_root, &path, out, seen_paths);
+                walk(cem_root, &path, out, seen_paths, pack_cem_paths);
             } else if path.extension().is_some_and(|ext| {
                 ext.eq_ignore_ascii_case("jem")
             }) {
-                parse_cem_model_textures(cem_root, &path, out, seen_paths);
+                parse_cem_model_textures(cem_root, &path, out, seen_paths, pack_cem_paths);
             }
         }
     }
-    let _ = entries;
-    walk(&cem_root, &cem_root, out, seen_paths);
+    walk(&cem_root, &cem_root, out, seen_paths, &mut pack_cem_paths);
 }
 
 fn scan_cem_dir(
