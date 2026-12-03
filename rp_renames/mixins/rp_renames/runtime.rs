@@ -845,7 +845,8 @@ fn is_cem_properties_path(path: &str) -> bool {
     path.ends_with(".properties")
         && (path.contains("/optifine/random/entity/")
             || path.contains("/optifine/mob/")
-            || path.contains("/etf/random/entity/"))
+            || path.contains("/etf/random/entity/")
+            || path.contains("/textures/entity/"))
 }
 
 fn cem_entity_from_path(path: &str) -> Option<String> {
@@ -855,7 +856,7 @@ fn cem_entity_from_path(path: &str) -> Option<String> {
     let folder = *parts.get(index + 1)?;
     let last = *parts.last()?;
     let file = last.strip_suffix(".properties").unwrap_or(last);
-    let model = if parts[index] == "mob" { file } else { folder };
+    let model = if parts[index] == "mob" || folder.ends_with(".properties") { file } else { folder };
     // Some ETF/EMF packs keep variant-specific entity properties below a
     // shared folder (notably horse/horse_skeleton.properties).
     let entity = match (model, file) {
@@ -1418,6 +1419,14 @@ fn scan_pack_assets(assets: &Path, out: &mut Vec<Rename>, seen_paths: &mut HashS
         scan_cem_dir(
             &root.join("etf/random/entity"),
             &format!("assets/{namespace}/etf/random/entity"),
+            out,
+            seen_paths,
+        );
+        // ETF can also place its random-entity properties beside vanilla
+        // entity textures, rather than in an OptiFine/ETF-specific folder.
+        scan_cem_dir(
+            &root.join("textures/entity"),
+            &format!("assets/{namespace}/textures/entity"),
             out,
             seen_paths,
         );
@@ -2025,13 +2034,16 @@ mod tests {
     #[test]
     fn parses_etf_textures_and_multiple_quoted_entity_names() {
         let parsed = parse_cem_properties(
-            "textures.1=2\\nnames.1=\\\"RoBro 3000\\\" \\\"Enclave Eyebot\\\"\\n",
+            r#"textures.1=2
+names.1="RoBro 3000" "Enclave Eyebot"
+"#,
             "minecraft:allay",
         );
         assert_eq!(parsed.len(), 2);
         assert_eq!(parsed[0].name, "RoBro 3000");
         assert_eq!(parsed[1].name, "Enclave Eyebot");
         assert!(is_cem_properties_path("assets/minecraft/etf/random/entity/allay/allay.properties"));
+        assert!(is_cem_properties_path("assets/minecraft/textures/entity/allay.properties"));
     }
 
     #[test]
