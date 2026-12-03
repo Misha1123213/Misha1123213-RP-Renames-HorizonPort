@@ -805,7 +805,7 @@ mod tests {
     fn parses_enabled_resource_packs_in_lowest_priority_first_order() {
         let options = "lang:en_us\nresourcePacks:[\"vanilla\",\"file/low.zip\",\"file/high\"]\n";
         let ids = parse_active_resource_pack_ids(options).expect("resource pack list");
-        assert_eq!(ids, vec!["vanilla", "file/low.zip", "file/high"]);
+        assert_eq!(ids, vec![String::from("vanilla"), String::from("file/low.zip"), String::from("file/high")]);
     }
 
     #[test]
