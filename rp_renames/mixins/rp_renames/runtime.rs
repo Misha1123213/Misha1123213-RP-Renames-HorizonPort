@@ -2,6 +2,7 @@
 // Original: https://github.com/HiWord9/RPRenames (Fabric).
 // Collects CIT renames from resource packs and shows them at the anvil.
 
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -140,16 +141,67 @@ pub fn parse_renames_txt(text: &str) -> Vec<Rename> {
         .collect()
 }
 
-// --- pack scanning (unzipped packs; zip support is a later step) ---------------
+// --- resource-pack scanning ----------------------------------------------------
 
+/// Scan both unpacked packs and normal Minecraft .zip resource packs.
+/// ZIP entries are read in place: the archive is never extracted to disk.
 pub fn scan_packs(packs_dir: &Path, out: &mut Vec<Rename>) {
     let Ok(entries) = std::fs::read_dir(packs_dir) else {
         return;
     };
     for entry in entries.flatten() {
-        let assets = entry.path().join("assets");
-        if assets.is_dir() {
-            scan_pack_assets(&assets, out);
+        let path = entry.path();
+        if path.is_dir() {
+            let assets = path.join("assets");
+            if assets.is_dir() {
+                scan_pack_assets(&assets, out);
+            }
+        } else if path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("zip")) {
+            scan_zip_pack(&path, out);
+        }
+    }
+}
+
+/// A resource-pack CIT entry must be below
+/// assets/<namespace>/{optifine,mcpatcher,citresewn}/cit/.
+fn is_cit_properties_path(path: &str) -> bool {
+    let parts: Vec<&str> = path.split('/').collect();
+    parts.len() >= 5
+        && parts[0] == "assets"
+        && !parts[1].is_empty()
+        && matches!(parts[2], "optifine" | "mcpatcher" | "citresewn")
+        && parts[3] == "cit"
+        && parts.last().is_some_and(|name| name.ends_with(".properties"))
+}
+
+fn scan_zip_pack(path: &Path, out: &mut Vec<Rename>) {
+    let Ok(file) = std::fs::File::open(path) else {
+        return;
+    };
+    let Ok(mut archive) = zip::ZipArchive::new(file) else {
+        return;
+    };
+
+    // Defensive bounds for malformed or unexpectedly large user-supplied packs.
+    let entry_count = archive.len().min(50_000);
+    for index in 0..entry_count {
+        let Ok(mut entry) = archive.by_index(index) else {
+            continue;
+        };
+        if !is_cit_properties_path(entry.name()) {
+            continue;
+        }
+
+        // CIT property files are tiny. Refuse oversized entries instead of
+        // allocating arbitrary amounts of memory from a crafted ZIP archive.
+        if entry.size() > 1024 * 1024 {
+            continue;
+        }
+        let mut text = String::new();
+        if entry.take(1024 * 1024 + 1).read_to_string(&mut text).is_ok() {
+            if let Some(rename) = parse_properties(&text) {
+                out.push(rename);
+            }
         }
     }
 }
@@ -232,6 +284,22 @@ pub fn inside(rect: [f32; 4], at: [f32; 2]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn recognizes_cit_paths_inside_zip_resource_packs() {
+        assert!(is_cit_properties_path(
+            "assets/minecraft/optifine/cit/weapons/ruby.properties"
+        ));
+        assert!(is_cit_properties_path(
+            "assets/example/citresewn/cit/items/magic.properties"
+        ));
+        assert!(is_cit_properties_path(
+            "assets/minecraft/mcpatcher/cit/legacy.properties"
+        ));
+        assert!(!is_cit_properties_path("assets/minecraft/textures/item/a.png"));
+        assert!(!is_cit_properties_path("pack.mcmeta"));
+        assert!(!is_cit_properties_path("assets/minecraft/optifine/random/a.properties"));
+    }
 
     #[test]
     fn parses_optifine_items_and_display_name() {
