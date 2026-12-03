@@ -1133,45 +1133,6 @@ fn walk_dir(
     }
 }
 
-fn collect_cem_zip_model_json(
-    json: &serde_json::Value,
-    models: &std::collections::HashMap<String, serde_json::Value>,
-    cem_prefix: &str,
-    visited: &mut HashSet<String>,
-    textures: &mut Vec<String>,
-) {
-    match json {
-        serde_json::Value::Object(map) => {
-            for (key, child) in map {
-                if key == "model" {
-                    if let Some(model_ref) = child.as_str() {
-                        if model_ref.ends_with(".jpm") && !model_ref.contains("..") {
-                            let relative = model_ref.strip_prefix("optifine/cem/").unwrap_or(model_ref);
-                            let relative = relative.trim_start_matches("./");
-                            let model_path = format!("{cem_prefix}{relative}");
-                            if visited.insert(model_path.clone()) {
-                                if let Some(model_json) = models.get(&model_path) {
-                                    collect_cem_textures(model_json, textures);
-                                    collect_cem_zip_model_json(
-                                        model_json, models, cem_prefix, visited, textures,
-                                    );
-                                }
-                            }
-                        }
-                    }
-                }
-                collect_cem_zip_model_json(child, models, cem_prefix, visited, textures);
-            }
-        }
-        serde_json::Value::Array(items) => {
-            for child in items {
-                collect_cem_zip_model_json(child, models, cem_prefix, visited, textures);
-            }
-        }
-        _ => {}
-    }
-}
-
 fn scan_zip_pack(path: &Path, out: &mut Vec<Rename>, seen_paths: &mut HashSet<String>) {
     let Ok(file) = std::fs::File::open(path) else {
         return;
