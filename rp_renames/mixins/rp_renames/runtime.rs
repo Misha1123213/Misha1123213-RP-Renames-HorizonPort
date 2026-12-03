@@ -649,6 +649,7 @@ fn parse_cem_properties(text: &str, entity: &str) -> Vec<Rename> {
 
     let mut result = Vec::new();
     let mut seen_skins: Vec<String> = Vec::new();
+    let mut seen_missing_skin = false;
     for line in property_logical_lines(text) {
         let Some((key, value)) = split_property(&line) else { continue };
         let Some(index) = key.strip_prefix("name.") else { continue };
@@ -663,6 +664,10 @@ fn parse_cem_properties(text: &str, entity: &str) -> Vec<Rename> {
                 continue;
             }
             seen_skins.push(skin_value.clone());
+        } else if seen_missing_skin {
+            continue;
+        } else {
+            seen_missing_skin = true;
         }
 
         result.push(Rename {
@@ -1001,6 +1006,14 @@ mod tests {
         assert!(rename.matches_stack(&stack, 0, &std::collections::HashMap::new()));
         stack.extra.as_mut().unwrap().enchantments[0].1 = 2;
         assert!(!rename.matches_stack(&stack, 0, &std::collections::HashMap::new()));
+    }
+
+    #[test]
+    fn normalizes_item_tag_targets() {
+        let parsed = parse_properties(
+            "items=#axes\nnbt.display.Name=ipattern:Chopper\n",
+        );
+        assert_eq!(parsed[0].item, "#minecraft:axes");
     }
 
     #[test]
