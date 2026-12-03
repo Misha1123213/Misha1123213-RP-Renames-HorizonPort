@@ -181,13 +181,31 @@ fn parse_damage_value(value: &str, max_damage: u32) -> Option<u32> {
     }
 }
 
+fn parse_percent_or_number(value: &str, max_damage: u32) -> Option<u32> {
+    let value = value.strip_suffix('%').unwrap_or(value);
+    Some(max_damage.saturating_mul(value.parse::<u32>().ok()?) / 100)
+}
+
 fn matches_damage_list(list: &str, damage: u32, max_damage: u32) -> bool {
     list.split(|c: char| c.is_whitespace() || c == ',')
         .filter(|part| !part.is_empty())
         .any(|part| {
             if let Some((min, max)) = part.split_once('-') {
-                let lower = if min.is_empty() { Some(0) } else { parse_damage_value(min, max_damage) };
-                let upper = if max.is_empty() { None } else { parse_damage_value(max, max_damage) };
+                let percent_range = min.ends_with('%') || max.ends_with('%');
+                let lower = if min.is_empty() {
+                    Some(0)
+                } else if percent_range {
+                    parse_percent_or_number(min, max_damage)
+                } else {
+                    min.parse::<u32>().ok()
+                };
+                let upper = if max.is_empty() {
+                    None
+                } else if percent_range {
+                    parse_percent_or_number(max, max_damage)
+                } else {
+                    max.parse::<u32>().ok()
+                };
                 lower.is_some_and(|lo| damage >= lo)
                     && upper.map_or(true, |hi| damage <= hi)
             } else {
