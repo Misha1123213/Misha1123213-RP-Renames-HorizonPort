@@ -1478,21 +1478,23 @@ mod tests {
         let prefixed: serde_json::Value = serde_json::from_str(
             r#"{\"models\":[{\"model\":\"optifine/cem/parts/head.jpm\"}]}"#
         ).expect("valid prefixed CEM model JSON");
+        let mut prefixed_visited = HashSet::new();
         collect_cem_model_json_from_map(
             "assets/minecraft/optifine/cem",
             &prefixed,
             &files,
-            &mut visited,
+            &mut prefixed_visited,
             &mut textures,
         );
         let dotted: serde_json::Value = serde_json::from_str(
             r#"{\"models\":[{\"model\":\"./parts/head.jpm\"}]}"#
         ).expect("valid relative CEM model JSON");
+        let mut dotted_visited = HashSet::new();
         collect_cem_model_json_from_map(
             "assets/minecraft/optifine/cem",
             &dotted,
             &files,
-            &mut visited,
+            &mut dotted_visited,
             &mut textures,
         );
         assert_eq!(textures, vec!["test/main", "test/head"]);
