@@ -20,7 +20,7 @@ fn rp_renames_mouse_button_pre(
     if !m::ANVIL_OPEN.load(Ordering::Relaxed) {
         return;
     }
-    let Some(panel) = *m::panel() else {
+    let Some(panel) = *m::panel().lock().unwrap() else {
         return;
     };
     let at = [game.cursor.0 as f32, game.cursor.1 as f32];
@@ -45,14 +45,14 @@ fn rp_renames_mouse_button_pre(
         return;
     }
     let max_scroll = renames.len().saturating_sub(visible);
-    let scroll = (*m::scroll()).min(max_scroll);
+    let scroll = (*m::scroll().lock().unwrap()).min(max_scroll);
     let row = ((at[1] - list_top) / m::LINE_H) as usize;
     let idx = scroll + row;
     if idx >= renames.len() {
         return;
     }
 
-    *m::selected() = Some(idx);
+    *m::selected().lock().unwrap() = Some(idx);
     let name = renames[idx].name.clone();
 
     // Select all and type through Horizon's station editor. This triggers the
