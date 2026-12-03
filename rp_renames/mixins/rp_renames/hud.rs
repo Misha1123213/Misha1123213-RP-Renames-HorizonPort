@@ -12,7 +12,7 @@ fn rp_renames_hud(
         return;
     }
 
-    let Some(anvil) = *m::rect() else {
+    let Some(anvil) = *m::rect().lock().unwrap() else {
         return;
     };
     let screen_w = corners
@@ -20,7 +20,7 @@ fn rp_renames_hud(
         .0
         + 8.0;
     let panel = m::panel_rect(anvil, screen_w);
-    *m::panel() = Some(panel);
+    *m::panel().lock().unwrap() = Some(panel);
 
     // Panel background and border.
     game.native_fill(batch, panel, 0xE0_11_14_1B);
@@ -41,7 +41,8 @@ fn rp_renames_hud(
 
     // Selected CIT entries get an enlarged resolved item icon. Selected
     // CEM/ETF entity entries are routed to Horizon's mob renderer.
-    if let Some(rename) = (*m::selected()).and_then(|index| renames.get(index)) {
+    let selected = *m::selected().lock().unwrap();
+    if let Some(rename) = selected.and_then(|index| renames.get(index)) {
         if let Some(entity) = rename.entity.as_deref() {
             draw_cem_mob_preview(
                 game,
@@ -94,8 +95,8 @@ fn rp_renames_hud(
     let list_top = panel[1] + m::LIST_TOP_OFFSET;
     let visible = ((panel[3] - m::LIST_TOP_OFFSET - 10.0) / m::LINE_H).max(1.0) as usize;
     let max_scroll = renames.len().saturating_sub(visible);
-    let scroll = (*m::scroll()).min(max_scroll);
-    let sel = *m::selected();
+    let scroll = (*m::scroll().lock().unwrap()).min(max_scroll);
+    let sel = *m::selected().lock().unwrap();
 
     for (i, r) in renames.iter().enumerate().skip(scroll).take(visible) {
         let y = list_top + (i - scroll) as f32 * m::LINE_H;
