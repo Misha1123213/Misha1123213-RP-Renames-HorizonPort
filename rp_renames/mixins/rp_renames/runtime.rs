@@ -162,10 +162,10 @@ impl Rename {
 
         if self.entity.is_none() {
             let max_damage = game.items().get(&stack.item).map_or(0, |info| info.max_damage);
-            if let Some(value) = self.damage.as_deref().and_then(first_cit_value) {
-                if let Some(damage) = parse_damage_value(value, max_damage) {
-                    stack.damage = damage;
-                }
+            if let Some(damage) = self.damage.as_deref()
+                .and_then(|value| preview_damage_value(value, max_damage))
+            {
+                stack.damage = damage;
             }
             if let Some(id) = self.enchantment_ids.as_deref().and_then(first_cit_value) {
                 if !id.is_empty() {
@@ -189,6 +189,19 @@ fn first_cit_value(value: &str) -> Option<&str> {
     let first = value.split(|c: char| c.is_whitespace() || c == ',').next()?;
     let first = first.split_once('-').map_or(first, |(minimum, _)| minimum);
     (!first.is_empty()).then_some(first)
+}
+
+fn preview_damage_value(range: &str, max_damage: u32) -> Option<u32> {
+    let first = range.split(|c: char| c.is_whitespace() || c == ',').next()?;
+    if let Some((minimum, maximum)) = first.split_once('-') {
+        if minimum.ends_with('%') || maximum.ends_with('%') {
+            parse_percent_or_number(minimum, max_damage)
+        } else {
+            minimum.parse::<u32>().ok()
+        }
+    } else {
+        parse_damage_value(first, max_damage)
+    }
 }
 
 fn parse_damage_value(value: &str, max_damage: u32) -> Option<u32> {
@@ -1061,6 +1074,13 @@ mod tests {
             std::collections::HashSet::from(["minecraft:diamond_axe".to_string()]),
         )]);
         assert!(rename.matches_stack(&stack, 0, &tags));
+    }
+
+    #[test]
+    fn previews_percent_damage_ranges_using_item_durability() {
+        assert_eq!(preview_damage_value("10-50%", 250), Some(25));
+        assert_eq!(preview_damage_value("10%-50%", 250), Some(25));
+        assert_eq!(preview_damage_value("10%", 250), Some(25));
     }
 
     #[test]
