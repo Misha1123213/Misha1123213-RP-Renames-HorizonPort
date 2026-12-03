@@ -1049,11 +1049,35 @@ fn scan_cem_models(
         return;
     }
     let namespace = assets.file_name().and_then(|name| name.to_str()).unwrap_or("");
+    let mut variants = HashMap::new();
+
+    fn collect_variants(cem_root: &Path, dir: &Path, variants: &mut HashMap<String, String>) {
+        let Ok(entries) = std::fs::read_dir(dir) else { return };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                collect_variants(cem_root, &path, variants);
+            } else if path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("properties")) {
+                let Some(relative) = path.strip_prefix(cem_root).ok().and_then(|p| p.to_str()) else {
+                    continue;
+                };
+                let relative = relative.replace('\\', "/");
+                let Some(model_base) = relative.strip_suffix(".properties") else { continue };
+                if let Some(bytes) = read_small_asset(&path) {
+                    let properties = decode_properties_bytes(&bytes);
+                    variants.extend(cem_model_variants(&properties, model_base));
+                }
+            }
+        }
+    }
+    collect_variants(&cem_root, &cem_root, &mut variants);
+
     let mut pack_cem_paths = HashSet::new();
     fn walk(
         cem_root: &Path,
         dir: &Path,
         namespace: &str,
+        variants: &HashMap<String, String>,
         out: &mut Vec<Rename>,
         seen_paths: &mut HashSet<String>,
         pack_cem_paths: &mut HashSet<String>,
@@ -1062,7 +1086,7 @@ fn scan_cem_models(
         for entry in entries.flatten() {
             let path = entry.path();
             if path.is_dir() {
-                walk(cem_root, &path, namespace, out, seen_paths, pack_cem_paths);
+                walk(cem_root, &path, namespace, variants, out, seen_paths, pack_cem_paths);
             } else if path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("jem")) {
                 let Some(relative) = path.strip_prefix(cem_root).ok().and_then(|p| p.to_str()) else {
                     continue;
@@ -1083,7 +1107,7 @@ fn scan_cem_models(
             }
         }
     }
-    walk(&cem_root, &cem_root, namespace, out, seen_paths, &mut pack_cem_paths);
+    walk(&cem_root, &cem_root, namespace, &variants, out, seen_paths, &mut pack_cem_paths);
 }
 
 fn scan_cem_dir(
