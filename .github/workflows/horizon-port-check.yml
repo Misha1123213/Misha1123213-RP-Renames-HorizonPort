@@ -40,15 +40,15 @@ jobs:
           mkdir -p horizon/crates/horizon-client/src/game/rp_renames
           cp rp_renames/mixins/rp_renames/*.rs horizon/crates/horizon-client/src/game/rp_renames/
           cat > horizon/crates/horizon-client/src/game/rp_renames/mod.rs <<'EOF'
-          mod click;
-          mod hud;
-          mod list;
-          mod runtime;
-          mod screen_click;
-          mod screen_closing;
-          mod screen_opening;
-          mod screen_scroll;
-          mod settings;
+          pub(crate) mod click;
+          pub(crate) mod hud;
+          pub(crate) mod list;
+          pub(crate) mod runtime;
+          pub(crate) mod screen_click;
+          pub(crate) mod screen_closing;
+          pub(crate) mod screen_opening;
+          pub(crate) mod screen_scroll;
+          pub(crate) mod settings;
           EOF
           if ! grep -q '^mod rp_renames;$' horizon/crates/horizon-client/src/game.rs; then
             printf '\nmod rp_renames;\n' >> horizon/crates/horizon-client/src/game.rs
