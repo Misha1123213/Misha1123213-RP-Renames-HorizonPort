@@ -45,6 +45,11 @@ pub fn selected() -> &'static Mutex<Option<usize>> {
     SELECTED.get_or_init(|| Mutex::new(None))
 }
 
+static LAST_INPUT: OnceLock<Mutex<Option<(String, u32, u32)>>> = OnceLock::new();
+fn last_input() -> &'static Mutex<Option<(String, u32, u32)>> {
+    LAST_INPUT.get_or_init(|| Mutex::new(None))
+}
+
 pub static ANVIL_OPEN: AtomicBool = AtomicBool::new(false);
 static SCANNED: AtomicBool = AtomicBool::new(false);
 
@@ -147,6 +152,16 @@ pub fn current_renames(game: &mut crate::game::Game<'_>) -> Vec<Rename> {
     let input = game
         .native_menu_stacks()
         .and_then(|mut slots| slots.drain(..).next().flatten());
+    let signature = input.as_ref().map(|stack| {
+        (stack.item.to_string(), stack.count, stack.damage)
+    });
+    let mut previous = last_input().lock().unwrap();
+    if *previous != signature {
+        *previous = signature;
+        *selected().lock().unwrap() = None;
+        *scroll().lock().unwrap() = 0;
+    }
+    drop(previous);
     match input {
         Some(stack) => all
             .into_iter()
