@@ -1,0 +1,59 @@
+name: Horizon port compile check
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out port
+        uses: actions/checkout@v4
+
+      - name: Check out the exact pinned Horizon SDK source
+        uses: actions/checkout@v4
+        with:
+          repository: Rayan-XOO/horizon
+          ref: fdc87aecdbd116bf1e08adcd062fcbaea8c2e2ca
+          path: horizon
+          submodules: recursive
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.95.0
+
+      - name: Install Linux build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev
+
+      - name: Inject the port modules into the pinned SDK tree
+        shell: bash
+        run: |
+          mkdir -p horizon/crates/horizon-client/src/game/rp_renames
+          cp rp_renames/mixins/rp_renames/*.rs horizon/crates/horizon-client/src/game/rp_renames/
+          cat > horizon/crates/horizon-client/src/game/rp_renames/mod.rs <<'EOF'
+          mod click;
+          mod hud;
+          mod list;
+          mod runtime;
+          mod screen_click;
+          mod screen_closing;
+          mod screen_opening;
+          mod screen_scroll;
+          mod settings;
+          EOF
+          if ! grep -q '^mod rp_renames;$' horizon/crates/horizon-client/src/game.rs; then
+            printf '\nmod rp_renames;\n' >> horizon/crates/horizon-client/src/game.rs
+          fi
+
+      - name: Compile the injected Horizon module
+        working-directory: horizon
+        run: cargo check --locked -p horizon-client --bin horizon-client --no-default-features
