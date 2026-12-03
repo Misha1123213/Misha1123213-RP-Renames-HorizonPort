@@ -71,43 +71,122 @@ pub fn short_item(item: &str) -> String {
     }
 }
 
+/// Join Java .properties continuation lines and decode escaped keys/values.
+fn property_logical_lines(text: &str) -> Vec<String> {
+    let mut result = Vec::new();
+    let mut current = String::new();
+    let mut continuing = false;
+    for raw in text.lines() {
+        let line = raw.trim_end_matches('\r');
+        let part = if continuing {
+            line.trim_start_matches(|c| c == ' ' || c == '\t' || c == '\x0c')
+        } else {
+            line
+        };
+        current.push_str(part);
+        let slash_count = current.chars().rev().take_while(|&c| c == '\\').count();
+        if slash_count % 2 == 1 {
+            current.pop();
+            continuing = true;
+        } else {
+            result.push(std::mem::take(&mut current));
+            continuing = false;
+        }
+    }
+    if !current.is_empty() {
+        result.push(current);
+    }
+    result
+}
+
+fn unescape_property(value: &str) -> String {
+    let mut out = String::new();
+    let mut chars = value.chars();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        match chars.next() {
+            Some('t') => out.push('\t'),
+            Some('n') => out.push('\n'),
+            Some('r') => out.push('\r'),
+            Some('f') => out.push('\x0c'),
+            Some('u') => {
+                let digits: String = chars.by_ref().take(4).collect();
+                if digits.len() == 4 {
+                    if let Ok(code) = u32::from_str_radix(&digits, 16) {
+                        out.push(char::from_u32(code).unwrap_or('\u{fffd}'));
+                    } else {
+                        out.push_str("\\u");
+                        out.push_str(&digits);
+                    }
+                } else {
+                    out.push_str("\\u");
+                    out.push_str(&digits);
+                }
+            }
+            Some(other) => out.push(other),
+            None => {}
+        }
+    }
+    out
+}
+
+/// Split one logical Java property line. Whitespace can separate key and value
+/// just like '=' or ':'; escaped separators remain part of the key/value.
+fn split_property(line: &str) -> Option<(String, String)> {
+    let line = line.trim_start_matches(|c| c == ' ' || c == '\t' || c == '\x0c');
+    if line.is_empty() || line.starts_with('#') || line.starts_with('!') {
+        return None;
+    }
+    let mut escaped = false;
+    let mut split = None;
+    for (index, c) in line.char_indices() {
+        if escaped {
+            escaped = false;
+            continue;
+        }
+        if c == '\\' {
+            escaped = true;
+        } else if c == '=' || c == ':' || c.is_whitespace() {
+            split = Some((index, c));
+            break;
+        }
+    }
+    let (index, separator) = split?;
+    let key = &line[..index];
+    let mut rest = &line[index + separator.len_utf8()..];
+    rest = rest.trim_start_matches(|c| c == ' ' || c == '\t' || c == '\x0c');
+    if separator != '=' && separator != ':' && (rest.starts_with('=') || rest.starts_with(':')) {
+        rest = &rest[1..];
+    }
+    rest = rest.trim_start_matches(|c| c == ' ' || c == '\t' || c == '\x0c');
+    Some((unescape_property(key), unescape_property(rest)))
+}
+
 pub fn parse_properties(text: &str) -> Option<Rename> {
     let mut name: Option<String> = None;
     let mut item = String::new();
 
-    // CIT files are Java .properties files. OptiFine uses `items`, while
-    // newer CIT implementations also accept `matchItems`.
-    for raw in text.lines() {
-        let line = raw.trim().trim_start_matches('\u{feff}');
-        if line.is_empty() || line.starts_with('#') || line.starts_with('!') {
-            continue;
-        }
-        let split = line.find('=').or_else(|| line.find(':'));
-        let Some(pos) = split else { continue };
-        let key = line[..pos].trim();
-        let value = line[pos + 1..].trim();
+    for line in property_logical_lines(text) {
+        let Some((key, value)) = split_property(&line) else { continue };
         if key.eq_ignore_ascii_case("nbt.display.Name")
-            || key.eq_ignore_ascii_case("nbt.display.name")
+            || key.eq_ignore_ascii_case("components.minecraft:custom_name")
+            || key.eq_ignore_ascii_case("name")
         {
-            // Keep the actual display-name pattern, but discard CIT matching
-            // operators which are not part of the name shown to the player.
             let v = value
                 .strip_prefix("ipattern:")
                 .or_else(|| value.strip_prefix("pattern:"))
                 .or_else(|| value.strip_prefix("iregex:"))
                 .or_else(|| value.strip_prefix("regex:"))
-                .unwrap_or(value)
+                .unwrap_or(&value)
                 .trim_matches('"')
                 .trim();
             if !v.is_empty() && v != ".*" && v != ".+" && v != "*" {
                 name = Some(v.to_string());
             }
-        } else if key.eq_ignore_ascii_case("items")
-            || key.eq_ignore_ascii_case("matchItems")
-            || key.eq_ignore_ascii_case("matchitems")
-        {
-            // Store the first target for the compact list UI. The full token
-            // is retained when it is a single item identifier.
+        } else if key.eq_ignore_ascii_case("items") || key.eq_ignore_ascii_case("matchItems") {
             let first = value
                 .split(|c: char| c.is_whitespace() || c == ',')
                 .find(|part| !part.is_empty())
@@ -326,4 +405,24 @@ mod tests {
         assert!(parse_properties("items=minecraft:stick\n").is_none());
         assert!(parse_properties("nbt.display.Name=.*\n").is_none());
     }
+
+    #[test]
+    fn parses_java_properties_escaped_and_continued_values() {
+        let parsed = parse_properties(
+            "items=minecraft:diamond_sword\\\n  minecraft:stick\nnbt.display.Name=ipattern:Ruby\\ Blade\n",
+        )
+        .expect("continued property");
+        assert_eq!(parsed.item, "minecraft:diamond_sword");
+        assert_eq!(parsed.name, "Ruby Blade");
+    }
+
+    #[test]
+    fn parses_java_unicode_escapes_in_custom_names() {
+        let parsed = parse_properties(
+            "items=minecraft:stick\nnbt.display.Name=pattern:\\u0047low\n",
+        )
+        .expect("unicode escaped name");
+        assert_eq!(parsed.name, "Glow");
+    }
+
 }
