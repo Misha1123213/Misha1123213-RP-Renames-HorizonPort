@@ -159,8 +159,16 @@ fn scan_pack_assets(assets: &Path, out: &mut Vec<Rename>) {
         return;
     };
     for ns in namespaces.flatten() {
-        let cit = ns.path().join("optifine").join("cit");
-        walk_dir(&cit, out);
+        let root = ns.path();
+        // Common CIT layouts used by OptiFine, MCPatcher and CIT Resewn.
+        // Scan each independently because packs may ship more than one layout.
+        for rel in [
+            Path::new("optifine").join("cit"),
+            Path::new("mcpatcher").join("cit"),
+            Path::new("citresewn").join("cit"),
+        ] {
+            walk_dir(&root.join(rel), out);
+        }
     }
 }
 
