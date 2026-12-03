@@ -2,7 +2,7 @@
 // Original: https://github.com/HiWord9/RPRenames (Fabric).
 // Collects CIT renames from resource packs and shows them at the anvil.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::io::Read;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -898,6 +898,58 @@ fn collect_cem_model_json(
         serde_json::Value::Array(items) => {
             for child in items {
                 collect_cem_model_json(cem_root, child, visited, textures);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn collect_cem_model_json_from_map(
+    cem_root: &str,
+    json: &serde_json::Value,
+    files: &HashMap<String, Vec<u8>>,
+    visited: &mut HashSet<String>,
+    textures: &mut Vec<String>,
+) {
+    match json {
+        serde_json::Value::Object(map) => {
+            for (key, child) in map {
+                if key == "model" {
+                    if let Some(model_ref) = child.as_str() {
+                        if model_ref.ends_with(".jpm") {
+                            let relative = Path::new(model_ref);
+                            if !relative.components().any(|part| matches!(
+                                part,
+                                std::path::Component::ParentDir
+                                    | std::path::Component::RootDir
+                                    | std::path::Component::Prefix(_)
+                            )) {
+                                let model_path = format!("{cem_root}/{model_ref}");
+                                if !visited.contains(&model_path) {
+                                    if let Some(bytes) = files.get(&model_path) {
+                                        visited.insert(model_path);
+                                        if let Ok(model_json) = serde_json::from_slice::<serde_json::Value>(bytes) {
+                                            collect_cem_textures(&model_json, textures);
+                                            collect_cem_model_json_from_map(
+                                                cem_root,
+                                                &model_json,
+                                                files,
+                                                visited,
+                                                textures,
+                                            );
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                collect_cem_model_json_from_map(cem_root, child, files, visited, textures);
+            }
+        }
+        serde_json::Value::Array(items) => {
+            for child in items {
+                collect_cem_model_json_from_map(cem_root, child, files, visited, textures);
             }
         }
         _ => {}
