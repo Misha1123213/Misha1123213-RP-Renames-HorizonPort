@@ -1498,6 +1498,8 @@ mod tests {
             &mut dotted_visited,
             &mut textures,
         );
+        assert!(prefixed_visited.contains("assets/minecraft/optifine/cem/parts/helmet.jpm"));
+        assert!(dotted_visited.contains("assets/minecraft/optifine/cem/parts/helmet.jpm"));
         assert_eq!(textures, vec!["test/main", "test/head", "test/helmet"]);
 
         let mut missing_visited = HashSet::new();
