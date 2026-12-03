@@ -1461,10 +1461,16 @@ mod tests {
         collect_cem_textures(&json, &mut textures);
         assert_eq!(textures, vec!["test/main"]);
 
-        let files = HashMap::from([(
-            "assets/minecraft/optifine/cem/parts/head.jpm".to_string(),
-            br#"{"texture":"textures/entity/test/head.png"}"#.to_vec(),
-        )]);
+        let files = HashMap::from([
+            (
+                "assets/minecraft/optifine/cem/parts/head.jpm".to_string(),
+                br#"{"texture":"textures/entity/test/head.png"}"#.to_vec(),
+            ),
+            (
+                "assets/minecraft/optifine/cem/parts/helmet.jpm".to_string(),
+                br#"{"texture":"textures/entity/test/helmet.png"}"#.to_vec(),
+            ),
+        ]);
         collect_cem_model_json_from_map(
             "assets/minecraft/optifine/cem",
             &json,
@@ -1472,7 +1478,7 @@ mod tests {
             &mut visited,
             &mut textures,
         );
-        assert_eq!(textures, vec!["test/main", "test/head"]);
+        assert_eq!(textures, vec!["test/main", "test/head", "test/helmet"]);
 
         // ZIP-pack model references may include the CEM root or ./ prefix.
         let prefixed: serde_json::Value = serde_json::from_str(
