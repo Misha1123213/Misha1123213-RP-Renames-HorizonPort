@@ -1175,6 +1175,8 @@ fn scan_zip_pack(path: &Path, out: &mut Vec<Rename>, seen_paths: &mut HashSet<St
 
     let mut cem_model_files: HashMap<String, Vec<u8>> = HashMap::new();
     let mut cem_property_files: HashMap<String, Vec<u8>> = HashMap::new();
+    let mut cem_archive_bytes = 0usize;
+    const MAX_CEM_ARCHIVE_BYTES: usize = 16 * 1024 * 1024;
 
     // Defensive bounds for malformed or unexpectedly large user-supplied packs.
     let entry_count = archive.len().min(50_000);
@@ -1207,26 +1209,30 @@ fn scan_zip_pack(path: &Path, out: &mut Vec<Rename>, seen_paths: &mut HashSet<St
             if seen_paths.insert(entry_path) {
                 out.extend(parse_properties(&decode_properties_bytes(&bytes)));
             }
-        } else if is_cem_model {
-            cem_model_files.insert(entry_path, bytes);
         } else {
-            cem_property_files.insert(entry_path, bytes);
+            if cem_archive_bytes.saturating_add(bytes.len()) > MAX_CEM_ARCHIVE_BYTES {
+                continue;
+            }
+            cem_archive_bytes += bytes.len();
+            if is_cem_model {
+                if seen_paths.insert(entry_path.clone()) {
+                    cem_model_files.insert(entry_path, bytes);
+                }
+            } else {
+                cem_property_files.insert(entry_path, bytes);
+            }
         }
     }
 
     // Resolve each JEM's JPM texture references against properties in this
     // same archive before using the path-based fallback below.
     let mut pack_cem_paths = HashSet::new();
-    let model_entries: Vec<(String, Vec<u8>)> = cem_model_files.iter()
-        .filter(|(path, _)| path.ends_with(".jem"))
-        .map(|(path, bytes)| (path.clone(), bytes.clone()))
-        .collect();
-    for (model_path, bytes) in model_entries {
+    for (model_path, bytes) in cem_model_files.iter().filter(|(path, _)| path.ends_with(".jem")) {
         let Some(marker) = model_path.find("/optifine/cem/") else { continue };
         let cem_root = &model_path[..marker + "/optifine/cem".len()];
         let relative = &model_path[marker + "/optifine/cem/".len()..];
         let Some(entity) = cem_entity_from_model_name(relative) else { continue };
-        let Ok(json) = serde_json::from_slice::<serde_json::Value>(&bytes) else { continue };
+        let Ok(json) = serde_json::from_slice::<serde_json::Value>(bytes) else { continue };
 
         let mut textures = Vec::new();
         let mut visited = HashSet::new();
