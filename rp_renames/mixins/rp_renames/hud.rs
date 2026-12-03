@@ -48,7 +48,7 @@ fn rp_renames_hud(
             let x = panel[0] + panel[2] - 36.0;
             let y = panel[1] + 2.0;
             let start = batch.vertices.len();
-            let stack = horizon_client::mod_api::ItemStack::new(preview_item, 1);
+            let stack = rename.preview_stack(game);
             game.draw_item_model(batch, &stack, x + 10.0, y + 10.0);
             let center = [x + 18.0, y + 18.0];
             for vertex in &mut batch.vertices[start..] {
