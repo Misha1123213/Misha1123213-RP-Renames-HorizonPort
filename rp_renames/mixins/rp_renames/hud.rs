@@ -39,10 +39,8 @@ fn rp_renames_hud(
         true,
     );
 
-    // Selected CIT entries get an enlarged resolved item icon. For CEM
-    // entries, use Horizon's real depth-buffered, cursor-rotated player model
-    // preview instead: it shows the player's currently equipped appearance.
-    // This is an equipment-on-player preview, not yet the selected mob's CEM.
+    // Selected CIT entries get an enlarged resolved item icon. Selected
+    // CEM/ETF entity entries are routed to Horizon's mob renderer.
     if let Some(rename) = (*m::selected()).and_then(|index| renames.get(index)) {
         if let Some(entity) = rename.entity.as_deref() {
             draw_cem_mob_preview(
