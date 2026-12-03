@@ -175,15 +175,6 @@ pub fn current_renames(game: &mut crate::game::Game<'_>) -> Vec<Rename> {
     }
 }
 
-pub fn short_item(item: &str) -> String {
-    let n = item.rsplit(':').next().unwrap_or(item);
-    if n.is_empty() {
-        "any".into()
-    } else {
-        n.replace('_', " ")
-    }
-}
-
 /// Join Java .properties continuation lines and decode escaped keys/values.
 fn property_logical_lines(text: &str) -> Vec<String> {
     let mut result = Vec::new();
