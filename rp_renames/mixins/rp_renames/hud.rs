@@ -12,10 +12,6 @@ fn rp_renames_hud(
         return;
     }
 
-    if let Some(msg) = m::pending_chat().lock().unwrap().take() {
-        game.native_chat(&msg);
-    }
-
     let Some(anvil) = *m::rect() else {
         return;
     };
