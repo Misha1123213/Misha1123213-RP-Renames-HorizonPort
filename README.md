@@ -8,6 +8,7 @@ A native Horizon port of the RP Renames resource-pack browser.
 - Detects CIT files inside `.zip` resource packs without extracting the archive.
 - Recognizes OptiFine, MCPatcher and CIT Resewn CIT directory layouts.
 - Reads `items` / `matchItems`, OptiFine/CIT Resewn custom-name keys, Java `.properties` escapes and continuation lines.
+- Normalizes bare vanilla item IDs and preserves same-named renames when they target different items.
 - Draws the resolved Minecraft item model icon beside each rename in the anvil list.
 - Includes regression tests for the property parser and ZIP entry path filter.
 - Clears the overlay state when a non-anvil screen is opened.
