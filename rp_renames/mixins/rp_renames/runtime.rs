@@ -920,6 +920,7 @@ fn scan_zip_pack(path: &Path, out: &mut Vec<Rename>, seen_paths: &mut HashSet<St
         }
         let mut bytes = Vec::new();
         if entry.take(1024 * 1024 + 1).read_to_end(&mut bytes).is_ok()
+            && bytes.len() <= 1024 * 1024
             && seen_paths.insert(entry_path.clone())
         {
             let text = decode_properties_bytes(&bytes);
