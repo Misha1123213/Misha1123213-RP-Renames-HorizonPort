@@ -82,7 +82,7 @@ fn rp_renames_hud(
 
         // Draw the real resolved Minecraft item model, not a placeholder glyph.
         // Empty/unknown item identifiers still leave the rename text selectable.
-        if !r.item.is_empty() {
+        if !r.item.is_empty() && !r.item.starts_with('#') && r.item != "*" {
             let stack = horizon_client::mod_api::ItemStack::new(&r.item, 1);
             game.draw_item_model(batch, &stack, panel[0] + 4.0, y);
         }
