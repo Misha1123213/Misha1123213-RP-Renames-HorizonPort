@@ -436,4 +436,14 @@ mod tests {
         assert_eq!(parsed.name, "Glow");
     }
 
+
+    #[test]
+    fn parses_component_custom_name_property_with_colon_in_key() {
+        let parsed = parse_properties(
+            "items=minecraft:stick\ncomponents.minecraft:custom_name=ipattern:Arcane Stick\n",
+        )
+        .expect("component custom name");
+        assert_eq!(parsed.name, "Arcane Stick");
+    }
+
 }
