@@ -228,3 +228,34 @@ pub fn panel_rect(anvil: [f32; 4], screen_w: f32) -> [f32; 4] {
 pub fn inside(rect: [f32; 4], at: [f32; 2]) -> bool {
     at[0] >= rect[0] && at[0] <= rect[0] + rect[2] && at[1] >= rect[1] && at[1] <= rect[1] + rect[3]
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_optifine_items_and_display_name() {
+        let parsed = parse_properties(
+            "type=item\nitems=minecraft:diamond_sword\nnbt.display.Name=ipattern:Ruby Blade\n",
+        )
+        .expect("valid CIT rename");
+        assert_eq!(parsed.item, "minecraft:diamond_sword");
+        assert_eq!(parsed.name, "Ruby Blade");
+    }
+
+    #[test]
+    fn parses_cit_resewn_match_items_and_colon_separator() {
+        let parsed = parse_properties(
+            "matchItems: minecraft:carrot_on_a_stick\nnbt.display.Name: pattern:Magic Carrot\n",
+        )
+        .expect("valid CIT rename");
+        assert_eq!(parsed.item, "minecraft:carrot_on_a_stick");
+        assert_eq!(parsed.name, "Magic Carrot");
+    }
+
+    #[test]
+    fn ignores_properties_without_a_concrete_custom_name() {
+        assert!(parse_properties("items=minecraft:stick\n").is_none());
+        assert!(parse_properties("nbt.display.Name=.*\n").is_none());
+    }
+}
