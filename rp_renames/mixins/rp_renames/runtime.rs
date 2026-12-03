@@ -2,6 +2,7 @@
 // Original: https://github.com/HiWord9/RPRenames (Fabric).
 // Collects CIT renames from resource packs and shows them at the anvil.
 
+use std::collections::HashSet;
 use std::io::Read;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -374,15 +375,53 @@ pub fn scan_packs(packs_dir: &Path, out: &mut Vec<Rename>) {
     let Ok(entries) = std::fs::read_dir(packs_dir) else {
         return;
     };
+    let mut seen_paths = HashSet::new();
     for entry in entries.flatten() {
         let path = entry.path();
         if path.is_dir() {
             let assets = path.join("assets");
             if assets.is_dir() {
-                scan_pack_assets(&assets, out);
+                scan_pack_assets(&assets, out, &mut seen_paths);
             }
         } else if path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("zip")) {
-            scan_zip_pack(&path, out);
+            scan_zip_pack(&path, out, &mut seen_paths);
+        }
+    }
+}
+
+/// Minecraft stores enabled packs in options.txt from lowest to highest priority.
+fn parse_active_resource_pack_ids(options: &str) -> Option<Vec<String>> {
+    let line = options.lines().find(|line| line.starts_with("resourcePacks:"))?;
+    let (_, value) = line.split_once(':')?;
+    serde_json::from_str::<Vec<String>>(value.trim()).ok()
+}
+
+/// Scan only enabled resource packs, highest priority first. The first pack
+/// providing a given asset path wins, just as Minecraft's resource manager does.
+fn scan_active_packs(game_dir: &Path, out: &mut Vec<Rename>) {
+    let packs_dir = game_dir.join("resourcepacks");
+    let options = std::fs::read_to_string(game_dir.join("options.txt")).ok();
+    let selected = options.as_deref().and_then(parse_active_resource_pack_ids);
+    let Some(selected) = selected else {
+        // Older/custom installations may not have a readable options.txt.
+        // Keep a useful fallback instead of silently disabling the catalogue.
+        scan_packs(&packs_dir, out);
+        return;
+    };
+
+    let mut seen_paths = HashSet::new();
+    for id in selected.iter().rev() {
+        let Some(name) = id.strip_prefix("file/") else {
+            continue;
+        };
+        let path = packs_dir.join(name);
+        if path.is_dir() {
+            let assets = path.join("assets");
+            if assets.is_dir() {
+                scan_pack_assets(&assets, out, &mut seen_paths);
+            }
+        } else if path.is_file() && path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("zip")) {
+            scan_zip_pack(&path, out, &mut seen_paths);
         }
     }
 }
@@ -508,17 +547,26 @@ fn parse_cem_properties(text: &str, entity: &str) -> Vec<Rename> {
     result
 }
 
-fn scan_cem_dir(dir: &Path, out: &mut Vec<Rename>) {
+fn scan_cem_dir(
+    dir: &Path,
+    virtual_dir: &str,
+    out: &mut Vec<Rename>,
+    seen_paths: &mut HashSet<String>,
+) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };
     for entry in entries.flatten() {
         let path = entry.path();
+        let name = entry.file_name().to_string_lossy().to_string();
+        let virtual_path = format!("{virtual_dir}/{name}");
         if path.is_dir() {
-            scan_cem_dir(&path, out);
-        } else if path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("properties")) {
-            let path_text = path.to_string_lossy().replace('\\', "/");
-            if let Some(entity) = cem_entity_from_path(&path_text) {
+            scan_cem_dir(&path, &virtual_path, out, seen_paths);
+        } else if path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("properties"))
+            && is_cem_properties_path(&virtual_path)
+            && seen_paths.insert(virtual_path.clone())
+        {
+            if let Some(entity) = cem_entity_from_path(&virtual_path) {
                 if let Ok(text) = std::fs::read_to_string(&path) {
                     out.extend(parse_cem_properties(&text, &entity));
                 }
@@ -527,73 +575,56 @@ fn scan_cem_dir(dir: &Path, out: &mut Vec<Rename>) {
     }
 }
 
-fn scan_zip_pack(path: &Path, out: &mut Vec<Rename>) {
-    let Ok(file) = std::fs::File::open(path) else {
-        return;
-    };
-    let Ok(mut archive) = zip::ZipArchive::new(file) else {
-        return;
-    };
-
-    // Defensive bounds for malformed or unexpectedly large user-supplied packs.
-    let entry_count = archive.len().min(50_000);
-    for index in 0..entry_count {
-        let Ok(mut entry) = archive.by_index(index) else {
-            continue;
-        };
-        let entry_path = entry.name().to_string();
-        let is_cit = is_cit_properties_path(&entry_path);
-        let is_cem = is_cem_properties_path(&entry_path);
-        if !is_cit && !is_cem {
-            continue;
-        }
-
-        // CIT property files are tiny. Refuse oversized entries instead of
-        // allocating arbitrary amounts of memory from a crafted ZIP archive.
-        if entry.size() > 1024 * 1024 {
-            continue;
-        }
-        let mut text = String::new();
-        if entry.take(1024 * 1024 + 1).read_to_string(&mut text).is_ok() {
-            if is_cit {
-                out.extend(parse_properties(&text));
-            } else if let Some(entity) = cem_entity_from_path(&entry_path) {
-                out.extend(parse_cem_properties(&text, &entity));
-            }
-        }
-    }
-}
-
-fn scan_pack_assets(assets: &Path, out: &mut Vec<Rename>) {
+fn scan_pack_assets(assets: &Path, out: &mut Vec<Rename>, seen_paths: &mut HashSet<String>) {
     let Ok(namespaces) = std::fs::read_dir(assets) else {
         return;
     };
     for ns in namespaces.flatten() {
         let root = ns.path();
-        // Common CIT layouts used by OptiFine, MCPatcher and CIT Resewn.
-        // Scan each independently because packs may ship more than one layout.
-        for rel in [
-            Path::new("optifine").join("cit"),
-            Path::new("mcpatcher").join("cit"),
-            Path::new("citresewn").join("cit"),
-        ] {
-            walk_dir(&root.join(rel), out);
+        let namespace = ns.file_name().to_string_lossy().to_string();
+        for rel in ["optifine/cit", "mcpatcher/cit", "citresewn/cit"] {
+            walk_dir(
+                &root.join(rel),
+                &format!("assets/{namespace}/{rel}"),
+                out,
+                seen_paths,
+            );
         }
-        scan_cem_dir(&root.join("optifine/random/entity"), out);
-        scan_cem_dir(&root.join("optifine/mob"), out);
+        scan_cem_dir(
+            &root.join("optifine/random/entity"),
+            &format!("assets/{namespace}/optifine/random/entity"),
+            out,
+            seen_paths,
+        );
+        scan_cem_dir(
+            &root.join("optifine/mob"),
+            &format!("assets/{namespace}/optifine/mob"),
+            out,
+            seen_paths,
+        );
     }
 }
 
-fn walk_dir(dir: &Path, out: &mut Vec<Rename>) {
+fn walk_dir(
+    dir: &Path,
+    virtual_dir: &str,
+    out: &mut Vec<Rename>,
+    seen_paths: &mut HashSet<String>,
+) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };
     for entry in entries.flatten() {
-        let p = entry.path();
-        if p.is_dir() {
-            walk_dir(&p, out);
-        } else if p.extension().is_some_and(|e| e == "properties") {
-            if let Ok(text) = std::fs::read_to_string(&p) {
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().to_string();
+        let virtual_path = format!("{virtual_dir}/{name}");
+        if path.is_dir() {
+            walk_dir(&path, &virtual_path, out, seen_paths);
+        } else if path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("properties"))
+            && is_cit_properties_path(&virtual_path)
+            && seen_paths.insert(virtual_path)
+        {
+            if let Ok(text) = std::fs::read_to_string(&path) {
                 out.extend(parse_properties(&text));
             }
         }
@@ -608,7 +639,7 @@ pub fn scan(config_dir: &Path) {
     }
     let mut out = Vec::new();
     if let Some(game_dir) = config_dir.parent() {
-        scan_packs(&game_dir.join("resourcepacks"), &mut out);
+        scan_active_packs(game_dir, &mut out);
     }
     let fallback = config_dir.join("rp_renames").join("renames.txt");
     if let Ok(text) = std::fs::read_to_string(&fallback) {
@@ -642,6 +673,13 @@ pub fn inside(rect: [f32; 4], at: [f32; 2]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parses_enabled_resource_packs_in_lowest_priority_first_order() {
+        let options = "lang:en_us\nresourcePacks:[\"vanilla\",\"file/low.zip\",\"file/high\"]\n";
+        let ids = parse_active_resource_pack_ids(options).expect("resource pack list");
+        assert_eq!(ids, vec!["vanilla", "file/low.zip", "file/high"]);
+    }
 
     #[test]
     fn recognizes_cit_paths_inside_zip_resource_packs() {
