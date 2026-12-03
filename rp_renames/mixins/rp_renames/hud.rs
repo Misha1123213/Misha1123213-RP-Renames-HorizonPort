@@ -47,6 +47,7 @@ fn rp_renames_hud(
                 game,
                 batch,
                 entity,
+                &rename.name,
                 panel[0] + panel[2] - 48.0,
                 panel[1] + 2.0,
                 panel[0] + panel[2] - 4.0,
@@ -147,6 +148,7 @@ fn draw_cem_mob_preview(
     game: &crate::game::Game<'_>,
     batch: &mut horizon_client::mod_api::HudBatch,
     entity: &str,
+    custom_name: &str,
     x0: f32,
     y0: f32,
     x1: f32,
@@ -166,6 +168,8 @@ fn draw_cem_mob_preview(
     };
 
     let mut mob = Mob::new(0, kind, Vec3::ZERO, 0.0);
+    // ETF/EMF select random textures and CEM models using the entity's name.
+    mob.custom_name = Some(custom_name.to_string());
     mob.body_yaw = 180.0;
     mob.previous_body_yaw = mob.body_yaw;
     mob.head_yaw = mob.body_yaw;
