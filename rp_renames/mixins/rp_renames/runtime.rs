@@ -203,7 +203,11 @@ pub fn parse_properties(text: &str) -> Option<Rename> {
                 .find(|part| !part.is_empty())
                 .unwrap_or("");
             if !first.is_empty() {
-                item = first.to_string();
+                item = if !first.contains(':') && !first.starts_with('#') {
+                    format!("minecraft:{first}")
+                } else {
+                    first.to_string()
+                };
             }
         }
     }
