@@ -6,7 +6,7 @@ A native Horizon port of the RP Renames resource-pack browser.
 
 - Scans only enabled resource packs from `options.txt`, highest priority first; the top-priority file wins when packs contain the same asset path.
 - Scans unpacked and ZIP resource packs without extracting archives.
-- Recognizes OptiFine, MCPatcher and CIT Resewn CIT directory layouts.
+- Recognizes OptiFine, MCPatcher and CIT Resewn CIT directory layouts, plus modern vanilla item definitions under `assets/<namespace>/items/*.json`.
 - Parses `items` / `matchItems`, including multiple targets, Java `.properties` ISO-8859-1 decoding, escaping/continuations, and component or legacy custom-name properties.
 - Retains CIT custom-name patterns, stack-size ranges, damage ranges, enchantment IDs/levels and description metadata.
 - Filters the anvil list against the actual first input stack reported by Horizon, including item-tag expansion, stack-size ranges, absolute/percentage damage ranges, and enchantment ID/level predicates.
@@ -20,8 +20,8 @@ A native Horizon port of the RP Renames resource-pack browser.
 
 - Remaining CIT matching: arbitrary NBT/components and exact regex matching.
 - Expand the partial `.jem` / `.jpm` model-to-entity mapping to the full vanilla CEM model registry and validate the selected-mob CEM preview in-game.
-- Add general support for modern vanilla item-model definitions and their custom-name conditions. This is needed for test coverage against KSEPSP, which documents vanilla custom-item rendering rather than an OptiFine CIT dependency; this must remain pack-agnostic.
-- Add generic support for entity rename rules used by ETF/EMF resource packs, separately from OptiFine CEM parsing.
+- Expand vanilla item-model parsing to all component predicates and richer text-component serialization. Current support extracts `minecraft:custom_name` condition/select cases; other component properties are not yet catalogued.
+- Expand ETF/EMF entity rename discovery and validate it against actual `.properties` / model files. KSEPSP documents Allay renames and Skeleton Horse / Minecart vehicle names that require ETF and EMF; path aliases for Skeleton Horse have been added, but the pack archive itself has not yet been parsed.
 - A true rotating 3D item viewport; the selected-item detail preview currently scales Horizon's standard GUI item render.
 - Favorites, search tabs, pagination and the full original RPRenames interaction layout.
 
