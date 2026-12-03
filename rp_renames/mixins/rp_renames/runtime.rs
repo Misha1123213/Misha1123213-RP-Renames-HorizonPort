@@ -44,11 +44,6 @@ pub fn selected() -> &'static Mutex<Option<usize>> {
     SELECTED.get_or_init(|| Mutex::new(None))
 }
 
-static PENDING_CHAT: OnceLock<Mutex<Option<String>>> = OnceLock::new();
-pub fn pending_chat() -> &'static Mutex<Option<String>> {
-    PENDING_CHAT.get_or_init(|| Mutex::new(None))
-}
-
 pub static ANVIL_OPEN: AtomicBool = AtomicBool::new(false);
 static SCANNED: AtomicBool = AtomicBool::new(false);
 
@@ -580,6 +575,41 @@ mod tests {
         assert_eq!(parsed.item, "minecraft:diamond_sword");
     }
 
+
+    #[test]
+    fn retains_cit_stack_predicates_and_description() {
+        let parsed = parse_properties(
+            "items=minecraft:diamond_sword\nstackSize=2-4\ndamage=10-50\nenchantmentIDs=minecraft:sharpness\nenchantmentLevels=2-5\n$rpr.description=Forged for heroes\nnbt.display.Name=ipattern:Ruby*\n",
+        )
+        .into_iter()
+        .next()
+        .expect("CIT metadata");
+        assert_eq!(parsed.name, "Ruby");
+        assert_eq!(parsed.name_pattern.as_deref(), Some("ipattern:Ruby*"));
+        assert_eq!(parsed.stack_size.as_deref(), Some("2-4"));
+        assert_eq!(parsed.damage.as_deref(), Some("10-50"));
+        assert_eq!(parsed.enchantment_ids.as_deref(), Some("minecraft:sharpness"));
+        assert_eq!(parsed.enchantment_levels.as_deref(), Some("2-5"));
+        assert_eq!(parsed.description.as_deref(), Some("Forged for heroes"));
+    }
+
+    #[test]
+    fn matches_stack_size_and_damage_ranges() {
+        let rename = Rename {
+            item: "minecraft:diamond_sword".into(),
+            name: "Ruby".into(),
+            name_pattern: None,
+            stack_size: Some("2-4".into()),
+            damage: Some("10-50".into()),
+            enchantment_ids: None,
+            enchantment_levels: None,
+            description: None,
+        };
+        assert!(rename.matches_stack("minecraft:diamond_sword", 3, 25));
+        assert!(!rename.matches_stack("minecraft:diamond_sword", 1, 25));
+        assert!(!rename.matches_stack("minecraft:diamond_sword", 3, 60));
+        assert!(!rename.matches_stack("minecraft:stick", 3, 25));
+    }
 
     #[test]
     fn expands_multiple_item_targets_from_one_cit_file() {
