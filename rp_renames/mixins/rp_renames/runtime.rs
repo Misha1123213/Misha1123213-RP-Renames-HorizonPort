@@ -855,7 +855,7 @@ fn cem_entity_from_model_name(model: &str) -> Option<String> {
         "villager" => "villager",
         "iron_golem" => "iron_golem",
         "snowman" | "snow_golem" => "snow_golem",
-        "enderdragon" => "ender_dragon",
+        "enderdragon" | "ender_dragon" => "ender_dragon",
         "ocelot" => "ocelot",
         "magma_cube" => "magma_cube",
         "cave_spider" => "cave_spider",
