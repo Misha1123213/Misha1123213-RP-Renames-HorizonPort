@@ -160,6 +160,13 @@ impl Rename {
             .unwrap_or(1);
         let mut stack = horizon_client::items::ItemStack::new(item, count);
 
+        // Feed the selected custom name into the preview stack so Horizon's
+        // normal item-model resolver evaluates the same component predicate
+        // that the resource pack uses in-game.
+        if self.name_pattern.as_deref().is_some_and(|pattern| pattern.starts_with("vanilla-component:")) {
+            stack.data_mut().custom_name = Some(horizon_world::nbt::Tag::String(self.name.clone()));
+        }
+
         if self.entity.is_none() {
             let max_damage = game.items().get(&stack.item).map_or(0, |info| info.max_damage);
             if let Some(damage) = self.damage.as_deref()
