@@ -289,6 +289,12 @@ pub fn current_renames(game: &mut crate::game::Game<'_>) -> Vec<Rename> {
     }
 }
 
+/// Java Properties.load(InputStream) decodes raw bytes as ISO-8859-1 before
+/// applying backslash escapes. Match that behavior instead of requiring UTF-8.
+fn decode_properties_bytes(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| char::from(*byte)).collect()
+}
+
 /// Join Java .properties continuation lines and decode escaped keys/values.
 fn property_logical_lines(text: &str) -> Vec<String> {
     let mut result = Vec::new();
@@ -818,8 +824,11 @@ fn scan_cem_dir(
             && seen_paths.insert(virtual_path.clone())
         {
             if let Some(entity) = cem_entity_from_path(&virtual_path) {
-                if let Ok(text) = std::fs::read_to_string(&path) {
-                    out.extend(parse_cem_properties(&text, &entity));
+                if let Ok(bytes) = std::fs::read(&path) {
+                    if seen_paths.insert(virtual_path.clone()) {
+                        let text = decode_properties_bytes(&bytes);
+                        out.extend(parse_cem_properties(&text, &entity));
+                    }
                 }
             }
         }
@@ -873,10 +882,12 @@ fn walk_dir(
             walk_dir(&path, &virtual_path, out, seen_paths);
         } else if path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("properties"))
             && is_cit_properties_path(&virtual_path)
-            && seen_paths.insert(virtual_path)
         {
-            if let Ok(text) = std::fs::read_to_string(&path) {
-                out.extend(parse_properties(&text));
+            if let Ok(bytes) = std::fs::read(&path) {
+                if seen_paths.insert(virtual_path) {
+                    let text = decode_properties_bytes(&bytes);
+                    out.extend(parse_properties(&text));
+                }
             }
         }
     }
@@ -935,6 +946,11 @@ pub fn inside(rect: [f32; 4], at: [f32; 2]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn decodes_java_properties_bytes_as_iso_8859_1() {
+        assert_eq!(decode_properties_bytes(&[b'c', b'a', b'f', 0xe9]), "café");
+    }
 
     #[test]
     fn parses_enabled_resource_packs_in_lowest_priority_first_order() {
