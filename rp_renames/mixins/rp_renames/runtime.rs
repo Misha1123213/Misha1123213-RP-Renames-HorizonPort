@@ -581,6 +581,153 @@ pub fn parse_properties(text: &str) -> Vec<Rename> {
     }).collect()
 }
 
+/// Convert a JSON text component into a readable name for the rename catalogue.
+/// Resource-pack item definitions may encode custom names as either plain
+/// strings or structured Minecraft text components.
+fn plain_text_component(value: &serde_json::Value) -> Option<String> {
+    match value {
+        serde_json::Value::String(text) => Some(text.clone()),
+        serde_json::Value::Array(parts) => {
+            let mut text = String::new();
+            for part in parts {
+                text.push_str(&plain_text_component(part)?);
+            }
+            Some(text)
+        }
+        serde_json::Value::Object(map) => {
+            if let Some(text) = map.get("text").and_then(serde_json::Value::as_str) {
+                let mut result = text.to_string();
+                if let Some(extra) = map.get("extra").and_then(serde_json::Value::as_array) {
+                    for part in extra {
+                        result.push_str(&plain_text_component(part)?);
+                    }
+                }
+                Some(result)
+            } else if let Some(key) = map.get("translate").and_then(serde_json::Value::as_str) {
+                // Keep the translation key visible rather than silently dropping
+                // a name that cannot be localized without Minecraft's language table.
+                Some(key.to_string())
+            } else {
+                None
+            }
+        }
+        _ => None,
+    }
+}
+
+fn vanilla_name_value(value: &serde_json::Value) -> Option<String> {
+    plain_text_component(value).filter(|name| !name.trim().is_empty())
+}
+
+fn push_vanilla_item_rename(
+    item: &str,
+    name: String,
+    predicate: &str,
+    out: &mut Vec<Rename>,
+) {
+    let normalized_item = if item.contains(':') {
+        item.to_string()
+    } else {
+        format!("minecraft:{item}")
+    };
+    let pattern = format!("vanilla-component:{predicate}:{name}");
+    out.push(Rename {
+        item: normalized_item.clone(),
+        name,
+        name_pattern: Some(pattern),
+        stack_size: None,
+        damage: None,
+        enchantment_ids: None,
+        enchantment_levels: None,
+        description: None,
+        entity: None,
+        preview_item: Some(normalized_item),
+    });
+}
+
+/// Walk an item-model definition and extract names selected by editable
+/// custom-name component predicates. This is intentionally generic: it does
+/// not depend on a particular pack's item IDs, model names, or directory layout.
+fn collect_vanilla_item_model_names(
+    value: &serde_json::Value,
+    item: &str,
+    out: &mut Vec<Rename>,
+) {
+    let Some(map) = value.as_object() else {
+        if let Some(array) = value.as_array() {
+            for child in array {
+                collect_vanilla_item_model_names(child, item, out);
+            }
+        }
+        return;
+    };
+
+    let model_type = map.get("type").and_then(serde_json::Value::as_str).unwrap_or("");
+    if model_type == "minecraft:condition"
+        && map.get("property").and_then(serde_json::Value::as_str) == Some("minecraft:component")
+        && map.get("predicate").and_then(serde_json::Value::as_str) == Some("minecraft:custom_name")
+    {
+        if let Some(name) = map.get("value").and_then(vanilla_name_value) {
+            push_vanilla_item_rename(item, name, "minecraft:custom_name", out);
+        }
+    }
+
+    if model_type == "minecraft:select"
+        && map.get("property").and_then(serde_json::Value::as_str) == Some("minecraft:component")
+        && map.get("component").and_then(serde_json::Value::as_str) == Some("minecraft:custom_name")
+    {
+        if let Some(cases) = map.get("cases").and_then(serde_json::Value::as_array) {
+            for case in cases {
+                let Some(case_map) = case.as_object() else { continue };
+                let Some(when) = case_map.get("when") else { continue };
+                let values: Vec<&serde_json::Value> = match when {
+                    serde_json::Value::Array(values) => values.iter().collect(),
+                    value => vec![value],
+                };
+                for value in values {
+                    if let Some(name) = vanilla_name_value(value) {
+                        push_vanilla_item_rename(item, name, "minecraft:custom_name", out);
+                    }
+                }
+            }
+        }
+    }
+
+    // Nested model branches (fallbacks, cases, composites and range dispatch)
+    // can contain further conditions. Recurse through the complete JSON tree.
+    for child in map.values() {
+        collect_vanilla_item_model_names(child, item, out);
+    }
+}
+
+fn item_id_from_definition_path(path: &str) -> Option<String> {
+    let parts: Vec<&str> = path.split('/').collect();
+    if parts.len() < 4 || parts[0] != "assets" || parts[2] != "items" {
+        return None;
+    }
+    let file = parts.last()?.strip_suffix(".json")?;
+    if file.is_empty() {
+        return None;
+    }
+    Some(format!("{}:{}", parts[1], file))
+}
+
+fn is_vanilla_item_definition_path(path: &str) -> bool {
+    item_id_from_definition_path(path).is_some()
+}
+
+fn parse_vanilla_item_definition(path: &str, bytes: &[u8]) -> Vec<Rename> {
+    let Some(item) = item_id_from_definition_path(path) else {
+        return Vec::new();
+    };
+    let Ok(json) = serde_json::from_slice::<serde_json::Value>(bytes) else {
+        return Vec::new();
+    };
+    let mut result = Vec::new();
+    collect_vanilla_item_model_names(&json, &item, &mut result);
+    result
+}
+
 pub fn parse_renames_txt(text: &str) -> Vec<Rename> {
     text.lines()
         .filter_map(|line| {
@@ -1150,6 +1297,31 @@ fn scan_cem_dir(
     }
 }
 
+fn scan_vanilla_item_dir(
+    dir: &Path,
+    virtual_dir: &str,
+    out: &mut Vec<Rename>,
+    seen_paths: &mut HashSet<String>,
+) {
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().to_string();
+        let virtual_path = format!("{virtual_dir}/{name}");
+        if path.is_dir() {
+            scan_vanilla_item_dir(&path, &virtual_path, out, seen_paths);
+        } else if path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("json"))
+            && is_vanilla_item_definition_path(&virtual_path)
+        {
+            if let Some(bytes) = read_small_asset(&path) {
+                if seen_paths.insert(virtual_path.clone()) {
+                    out.extend(parse_vanilla_item_definition(&virtual_path, &bytes));
+                }
+            }
+        }
+    }
+}
+
 fn scan_pack_assets(assets: &Path, out: &mut Vec<Rename>, seen_paths: &mut HashSet<String>, cem_variants: &mut HashMap<String, String>) {
     let Ok(namespaces) = std::fs::read_dir(assets) else {
         return;
@@ -1165,6 +1337,13 @@ fn scan_pack_assets(assets: &Path, out: &mut Vec<Rename>, seen_paths: &mut HashS
                 seen_paths,
             );
         }
+        // Modern vanilla item-model definitions live in assets/<namespace>/items.
+        scan_vanilla_item_dir(
+            &root.join("items"),
+            &format!("assets/{namespace}/items"),
+            out,
+            seen_paths,
+        );
         // Resolve CEM model texture-to-entity links first. The generic
         // directory pass below is a fallback for packs without .jem/.jpm data.
         scan_cem_models(&root, out, seen_paths, cem_variants);
@@ -1233,12 +1412,13 @@ fn scan_zip_pack(path: &Path, out: &mut Vec<Rename>, seen_paths: &mut HashSet<St
         };
         let entry_path = entry.name().to_string();
         let is_cit = is_cit_properties_path(&entry_path);
+        let is_vanilla_item = is_vanilla_item_definition_path(&entry_path);
         let is_cem_property = is_cem_properties_path(&entry_path);
         let is_cem_model = entry_path.contains("/optifine/cem/")
             && (entry_path.ends_with(".jem") || entry_path.ends_with(".jpm"));
         let is_cem_config = entry_path.contains("/optifine/cem/")
             && entry_path.ends_with(".properties");
-        if !is_cit && !is_cem_property && !is_cem_model && !is_cem_config {
+        if !is_cit && !is_vanilla_item && !is_cem_property && !is_cem_model && !is_cem_config {
             continue;
         }
 
@@ -1257,6 +1437,10 @@ fn scan_zip_pack(path: &Path, out: &mut Vec<Rename>, seen_paths: &mut HashSet<St
         if is_cit {
             if seen_paths.insert(entry_path) {
                 out.extend(parse_properties(&decode_properties_bytes(&bytes)));
+            }
+        } else if is_vanilla_item {
+            if seen_paths.insert(entry_path.clone()) {
+                out.extend(parse_vanilla_item_definition(&entry_path, &bytes));
             }
         } else {
             if cem_archive_bytes.saturating_add(bytes.len()) > MAX_CEM_ARCHIVE_BYTES {
