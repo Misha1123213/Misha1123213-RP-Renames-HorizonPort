@@ -23,9 +23,9 @@ fn rp_renames_screen_click(
     if renames.is_empty() {
         return;
     }
-    let list_top = panel[1] + 16.0;
-    let visible = ((panel[3] - 20.0) / m::LINE_H).max(1.0) as usize;
-    let list_bottom = panel[1] + 16.0 + visible as f32 * m::LINE_H;
+    let list_top = panel[1] + m::LIST_TOP_OFFSET;
+    let visible = ((panel[3] - m::LIST_TOP_OFFSET - 10.0) / m::LINE_H).max(1.0) as usize;
+    let list_bottom = list_top + visible as f32 * m::LINE_H;
     if at[1] < list_top || at[1] >= list_bottom {
         return;
     }
