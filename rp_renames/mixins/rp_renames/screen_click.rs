@@ -1,6 +1,12 @@
-// Click inside the panel selects a rename; its name goes to the chat
-// for the player to type into the anvil's name field.
-fn rp_renames_screen_click(block: &str, data: &[i32], at: [f32; 2], right: bool) {
+// Clicking a rename replaces the focused anvil name field through Horizon's
+// own station editor, preserving the normal menu update/network path.
+fn rp_renames_screen_click(
+    game: &mut crate::game::Game<'_>,
+    block: &str,
+    data: &[i32],
+    at: [f32; 2],
+    right: bool,
+) {
     use std::sync::atomic::Ordering;
     let m = crate::game::rp_renames;
     let _ = (block, data, right);
@@ -28,9 +34,13 @@ fn rp_renames_screen_click(block: &str, data: &[i32], at: [f32; 2], right: bool)
     }
     *m::selected() = Some(idx);
     let r = &renames[idx];
-    *m::pending_chat() = Some(format!(
-        "[RP Renames] {} -> '{}' (type it in the anvil)",
-        m::short_item(&r.item),
-        r.name
-    ));
+    if right {
+        return;
+    }
+
+    // Horizon's station editor exposes the same select-all + text insertion
+    // operations used by its native Ctrl+A and typing handlers. This updates
+    // the anvil result and sends the normal rename packet; no chat workaround.
+    game.station_shortcut(horizon_client::clipboard::EditShortcut::SelectAll);
+    game.station_text(Some(&r.name), false);
 }
