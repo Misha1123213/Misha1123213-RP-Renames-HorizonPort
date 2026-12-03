@@ -858,6 +858,46 @@ fn cem_entity_from_model_name(model: &str) -> Option<String> {
     Some(format!("minecraft:{entity}"))
 }
 
+fn collect_cem_model_json(
+    cem_root: &Path,
+    json: &serde_json::Value,
+    visited: &mut HashSet<String>,
+    textures: &mut Vec<String>,
+) {
+    match json {
+        serde_json::Value::Object(map) => {
+            for (key, child) in map {
+                if key == "model" {
+                    if let Some(model_ref) = child.as_str() {
+                        if model_ref.ends_with(".jpm") {
+                            let relative = Path::new(model_ref);
+                            if !relative.components().any(|part| matches!(part, std::path::Component::ParentDir | std::path::Component::RootDir | std::path::Component::Prefix(_))) {
+                                let model_path = cem_root.join(relative);
+                                let key = model_path.to_string_lossy().to_string();
+                                if visited.insert(key) {
+                                    if let Ok(bytes) = std::fs::read(&model_path) {
+                                        if let Ok(model_json) = serde_json::from_slice::<serde_json::Value>(&bytes) {
+                                            collect_cem_textures(&model_json, textures);
+                                            collect_cem_model_json(cem_root, &model_json, visited, textures);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                collect_cem_model_json(cem_root, child, visited, textures);
+            }
+        }
+        serde_json::Value::Array(items) => {
+            for child in items {
+                collect_cem_model_json(cem_root, child, visited, textures);
+            }
+        }
+        _ => {}
+    }
+}
+
 fn parse_cem_model_textures(
     cem_root: &Path,
     model_path: &Path,
@@ -869,7 +909,9 @@ fn parse_cem_model_textures(
     let Some(relative) = model_path.strip_prefix(cem_root).ok().and_then(|p| p.to_str()) else { return };
     let Some(entity) = cem_entity_from_model_name(relative) else { return };
     let mut textures = Vec::new();
+    let mut visited = HashSet::new();
     collect_cem_textures(&json, &mut textures);
+    collect_cem_model_json(cem_root, &json, &mut visited, &mut textures);
 
     for texture in textures {
         let file_name = format!("{texture}.properties");
@@ -910,7 +952,7 @@ fn scan_cem_models(
             if path.is_dir() {
                 walk(cem_root, &path, out, seen_paths);
             } else if path.extension().is_some_and(|ext| {
-                ext.eq_ignore_ascii_case("jem") || ext.eq_ignore_ascii_case("jpm")
+                ext.eq_ignore_ascii_case("jem")
             }) {
                 parse_cem_model_textures(cem_root, &path, out, seen_paths);
             }
