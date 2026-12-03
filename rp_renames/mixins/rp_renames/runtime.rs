@@ -1145,10 +1145,11 @@ fn scan_zip_pack(path: &Path, out: &mut Vec<Rename>, seen_paths: &mut HashSet<St
 
     // Resolve texture properties through each .jem model before the generic
     // property pass so the model's entity mapping takes precedence.
-    let model_entries: Vec<String> = models.keys()
+    let mut model_entries: Vec<String> = models.keys()
         .filter(|name| name.ends_with(".jem"))
         .cloned()
         .collect();
+    model_entries.sort();
     for model_path in model_entries {
         let Some(model_json) = models.get(&model_path) else { continue };
         let Some(cem_pos) = model_path.find("/optifine/cem/") else { continue };
