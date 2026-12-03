@@ -164,7 +164,7 @@ impl Rename {
         // normal item-model resolver evaluates the same component predicate
         // that the resource pack uses in-game.
         if self.name_pattern.as_deref().is_some_and(|pattern| pattern.starts_with("vanilla-component:")) {
-            stack.data_mut().custom_name = Some(horizon_world::nbt::Tag::String(self.name.clone()));
+            stack.data_mut().custom_name = Some(horizon_world::nbt::Tag::String(self.name.as_str().into()));
         }
 
         if self.entity.is_none() {
@@ -1480,7 +1480,8 @@ fn scan_zip_pack(path: &Path, out: &mut Vec<Rename>, seen_paths: &mut HashSet<St
         let Ok(mut entry) = archive.by_index(index) else {
             continue;
         };
-        let entry_path = entry.name().to_string();
+        let Ok(entry_path) = entry.name() else { continue; };
+        let entry_path = entry_path.into_owned();
         let is_cit = is_cit_properties_path(&entry_path);
         let is_vanilla_item = is_vanilla_item_definition_path(&entry_path);
         let is_cem_property = is_cem_properties_path(&entry_path);
