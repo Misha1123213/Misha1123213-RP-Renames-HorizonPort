@@ -144,7 +144,15 @@ impl Rename {
     /// Build the same representative stack the original CIT list previews:
     /// first stack-size/damage/enchantment values from their property ranges.
     pub fn preview_stack(&self, game: &crate::game::Game<'_>) -> horizon_client::items::ItemStack {
-        let item = self.preview_item.as_deref().unwrap_or(&self.item);
+        let requested_item = self.preview_item.as_deref().unwrap_or(&self.item);
+        let item = if let Some(tag) = requested_item.strip_prefix('#') {
+            game.items().item_tags.get(tag)
+                .and_then(|members| members.iter().next())
+                .map(String::as_str)
+                .unwrap_or("minecraft:barrier")
+        } else {
+            requested_item
+        };
         let count = self.stack_size.as_deref()
             .and_then(first_cit_value)
             .and_then(|value| value.parse::<u32>().ok())
