@@ -39,6 +39,25 @@ fn rp_renames_hud(
         true,
     );
 
+    // A selected row gets a larger, resolved GUI item preview. The item
+    // renderer still builds the model normally; scaling its new HUD vertices
+    // gives a 32px detail preview without replacing the renderer or atlas.
+    if let Some(rename) = (*m::selected()).and_then(|index| renames.get(index)) {
+        let preview_item = rename.preview_item.as_deref().unwrap_or(&rename.item);
+        if !preview_item.is_empty() && !preview_item.starts_with('#') && preview_item != "*" {
+            let x = panel[0] + panel[2] - 36.0;
+            let y = panel[1] + 2.0;
+            let start = batch.vertices.len();
+            let stack = horizon_client::mod_api::ItemStack::new(preview_item, 1);
+            game.draw_item_model(batch, &stack, x + 10.0, y + 10.0);
+            let center = [x + 18.0, y + 18.0];
+            for vertex in &mut batch.vertices[start..] {
+                vertex.pos[0] = center[0] + (vertex.pos[0] - center[0]) * 2.0;
+                vertex.pos[1] = center[1] + (vertex.pos[1] - center[1]) * 2.0;
+            }
+        }
+    }
+
     if renames.is_empty() {
         game.native_text(
             batch,
@@ -64,8 +83,8 @@ fn rp_renames_hud(
         return;
     }
 
-    let list_top = panel[1] + 16.0;
-    let visible = ((panel[3] - 20.0) / m::LINE_H).max(1.0) as usize;
+    let list_top = panel[1] + m::LIST_TOP_OFFSET;
+    let visible = ((panel[3] - m::LIST_TOP_OFFSET - 10.0) / m::LINE_H).max(1.0) as usize;
     let max_scroll = renames.len().saturating_sub(visible);
     let scroll = (*m::scroll()).min(max_scroll);
     let sel = *m::selected();
