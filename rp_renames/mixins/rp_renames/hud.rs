@@ -79,8 +79,26 @@ fn rp_renames_hud(
         if Some(i) == sel {
             game.native_fill(batch, [panel[0] + 2.0, y - 1.0, panel[2] - 4.0, m::LINE_H], 0x40_FF_FF_FF);
         }
-        let line = format!("{}: {}", m::short_item(&r.item), r.name);
-        game.native_text(batch, &line, [panel[0] + 5.0, y], 0xFF_CF_D6_E4, false);
+
+        // Draw the real resolved Minecraft item model, not a placeholder glyph.
+        // Empty/unknown item identifiers still leave the rename text selectable.
+        if !r.item.is_empty() {
+            let stack = horizon_client::mod_api::ItemStack::new(&r.item, 1);
+            game.draw_item_model(batch, &stack, panel[0] + 4.0, y);
+        }
+
+        let name = if r.name.chars().count() > 15 {
+            format!("{}…", r.name.chars().take(14).collect::<String>())
+        } else {
+            r.name.clone()
+        };
+        game.native_text(
+            batch,
+            &name,
+            [panel[0] + 23.0, y + 4.0],
+            0xFF_CF_D6_E4,
+            false,
+        );
     }
 
     if max_scroll > 0 {
