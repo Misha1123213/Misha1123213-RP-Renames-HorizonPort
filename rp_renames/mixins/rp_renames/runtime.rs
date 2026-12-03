@@ -1877,6 +1877,75 @@ mod tests {
     }
 
     #[test]
+    fn discovers_custom_names_in_vanilla_item_model_conditions() {
+        let json = br#"{
+            "model": {
+                "type": "minecraft:condition",
+                "property": "minecraft:component",
+                "predicate": "minecraft:custom_name",
+                "value": {"text": "Claymore"}
+            }
+        }"#;
+        let parsed = parse_vanilla_item_definition(
+            "assets/minecraft/items/iron_sword.json",
+            json,
+        );
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].item, "minecraft:iron_sword");
+        assert_eq!(parsed[0].name, "Claymore");
+        assert_eq!(parsed[0].name_pattern.as_deref(), Some("vanilla-component:minecraft:custom_name:Claymore"));
+    }
+
+    #[test]
+    fn discovers_custom_names_in_vanilla_component_select_cases() {
+        let json = br#"{
+            "model": {
+                "type": "minecraft:select",
+                "property": "minecraft:component",
+                "component": "minecraft:custom_name",
+                "cases": [
+                    {"when": "Broadsword", "model": {"type": "minecraft:model", "model": "minecraft:item/a"}},
+                    {"when": ["Saber", "Cutlass"], "model": {"type": "minecraft:model", "model": "minecraft:item/b"}}
+                ],
+                "fallback": {"type": "minecraft:model", "model": "minecraft:item/base"}
+            }
+        }"#;
+        let parsed = parse_vanilla_item_definition(
+            "assets/ksepsp/items/iron_sword.json",
+            json,
+        );
+        let names: Vec<&str> = parsed.iter().map(|rename| rename.name.as_str()).collect();
+        assert_eq!(names, vec!["Broadsword", "Saber", "Cutlass"]);
+        assert!(parsed.iter().all(|rename| rename.item == "ksepsp:iron_sword"));
+    }
+
+    #[test]
+    fn ignores_non_custom_name_item_model_conditions() {
+        let json = br#"{
+            "model": {
+                "type": "minecraft:condition",
+                "property": "minecraft:component",
+                "predicate": "minecraft:custom_data",
+                "value": {"foo": "bar"}
+            }
+        }"#;
+        assert!(parse_vanilla_item_definition(
+            "assets/minecraft/items/stick.json",
+            json,
+        ).is_empty());
+    }
+
+    #[test]
+    fn maps_nested_vanilla_item_definition_paths_to_item_ids() {
+        assert_eq!(
+            item_id_from_definition_path("assets/example/items/weapons/long_sword.json").as_deref(),
+            Some("example:weapons/long_sword")
+        );
+        assert!(item_id_from_definition_path("assets/example/models/item/long_sword.json").is_none());
+        assert!(item_id_from_definition_path("pack.mcmeta").is_none());
+    }
+
+    #[test]
     fn parses_cem_names_and_entity_from_properties() {
         let parsed = parse_cem_properties(
             "skins.1=1\nname.1=pattern:Angry*\nskins.2=2\nname.2=iregex:.*Blue\n",
