@@ -14,7 +14,7 @@ A native Horizon port of the RP Renames resource-pack browser.
 - Scans OptiFine `random/entity` and `mob` property paths for `name.N` / `skins.N` CEM rename entries.
 - Clicking a row selects all text in Horizon's native anvil rename editor and inserts the chosen name through its normal station update path.
 - Clears overlay state when a non-anvil screen opens.
-- Includes parser and range-matching regression tests (not yet executed in the target SDK).
+- Includes parser, CEM, active-pack-order, range and enchantment regression tests (not yet executed in the target SDK).
 
 ## Remaining work
 
@@ -25,7 +25,7 @@ A native Horizon port of the RP Renames resource-pack browser.
 
 ## Build and validation
 
-This repository contains Horizon mixin sources, not a standalone Cargo crate. The exact pinned Horizon revision (`fdc87aecdbd116bf1e08adcd062fcbaea8c2e2ca`) contains the `zip` 9.1.3 dependency and the item-model drawing API used by this port. A native build against the launcher SDK is still required. The tests are added but have not yet been executed against the target Horizon SDK.
+This repository contains Horizon mixin sources, not a standalone Cargo crate. The exact pinned Horizon revision (`fdc87aecdbd116bf1e08adcd062fcbaea8c2e2ca`) contains the `zip` 9.1.3 and `serde_json` 1.0.151 dependencies, the item-model drawing API, and the station editor methods used by this port. A native build against the launcher SDK is still required. The tests are added but have not yet been executed against the target Horizon SDK.
 
 See the open implementation PR for the current incremental changes:
 https://github.com/Misha1123213/Misha1123213-RP-Renames-HorizonPort/pull/1
