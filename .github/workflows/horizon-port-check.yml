@@ -3,6 +3,8 @@ name: Horizon port compile check
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [work/cit-parser-resource-pack-scan]
   workflow_dispatch:
 
 permissions:
