@@ -1012,10 +1012,12 @@ fn scan_cem_models(
     if !cem_root.is_dir() {
         return;
     }
+    let namespace = assets.file_name().and_then(|name| name.to_str()).unwrap_or("");
     let mut pack_cem_paths = HashSet::new();
     fn walk(
         cem_root: &Path,
         dir: &Path,
+        namespace: &str,
         out: &mut Vec<Rename>,
         seen_paths: &mut HashSet<String>,
         pack_cem_paths: &mut HashSet<String>,
@@ -1024,15 +1026,20 @@ fn scan_cem_models(
         for entry in entries.flatten() {
             let path = entry.path();
             if path.is_dir() {
-                walk(cem_root, &path, out, seen_paths, pack_cem_paths);
-            } else if path.extension().is_some_and(|ext| {
-                ext.eq_ignore_ascii_case("jem")
-            }) {
-                parse_cem_model_textures(cem_root, &path, out, seen_paths, pack_cem_paths);
+                walk(cem_root, &path, namespace, out, seen_paths, pack_cem_paths);
+            } else if path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("jem")) {
+                let Some(relative) = path.strip_prefix(cem_root).ok().and_then(|p| p.to_str()) else {
+                    continue;
+                };
+                let relative = relative.replace('\\', "/");
+                let virtual_path = format!("assets/{namespace}/optifine/cem/{relative}");
+                if seen_paths.insert(virtual_path) {
+                    parse_cem_model_textures(cem_root, &path, out, seen_paths, pack_cem_paths);
+                }
             }
         }
     }
-    walk(&cem_root, &cem_root, out, seen_paths, &mut pack_cem_paths);
+    walk(&cem_root, &cem_root, namespace, out, seen_paths, &mut pack_cem_paths);
 }
 
 fn scan_cem_dir(
