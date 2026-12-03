@@ -1,6 +1,6 @@
 fn rp_renames_screen_opening(screen: &horizon_client::mod_api::NativeScreenView<'_>) {
     use std::sync::atomic::Ordering;
-    let m = crate::game::rp_renames;
+    use crate::game::rp_renames as m;
 
     // Do not leave the overlay visible when the player switches directly
     // from the anvil to another screen. Some screen transitions do not
