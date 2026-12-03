@@ -622,15 +622,16 @@ pub fn scan_packs(packs_dir: &Path, out: &mut Vec<Rename>) {
         return;
     };
     let mut seen_paths = HashSet::new();
+    let mut cem_variants = HashMap::new();
     for entry in entries.flatten() {
         let path = entry.path();
         if path.is_dir() {
             let assets = path.join("assets");
             if assets.is_dir() {
-                scan_pack_assets(&assets, out, &mut seen_paths);
+                scan_pack_assets(&assets, out, &mut seen_paths, &mut cem_variants);
             }
         } else if path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("zip")) {
-            scan_zip_pack(&path, out, &mut seen_paths);
+            scan_zip_pack(&path, out, &mut seen_paths, &mut cem_variants);
         }
     }
 }
@@ -656,6 +657,7 @@ fn scan_active_packs(game_dir: &Path, out: &mut Vec<Rename>) {
     };
 
     let mut seen_paths = HashSet::new();
+    let mut cem_variants = HashMap::new();
     for id in selected.iter().rev() {
         let Some(name) = id.strip_prefix("file/") else {
             continue;
@@ -664,10 +666,10 @@ fn scan_active_packs(game_dir: &Path, out: &mut Vec<Rename>) {
         if path.is_dir() {
             let assets = path.join("assets");
             if assets.is_dir() {
-                scan_pack_assets(&assets, out, &mut seen_paths);
+                scan_pack_assets(&assets, out, &mut seen_paths, &mut cem_variants);
             }
         } else if path.is_file() && path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("zip")) {
-            scan_zip_pack(&path, out, &mut seen_paths);
+            scan_zip_pack(&path, out, &mut seen_paths, &mut cem_variants);
         }
     }
 }
@@ -1140,7 +1142,7 @@ fn scan_cem_dir(
     }
 }
 
-fn scan_pack_assets(assets: &Path, out: &mut Vec<Rename>, seen_paths: &mut HashSet<String>) {
+fn scan_pack_assets(assets: &Path, out: &mut Vec<Rename>, seen_paths: &mut HashSet<String>, cem_variants: &mut HashMap<String, String>) {
     let Ok(namespaces) = std::fs::read_dir(assets) else {
         return;
     };
@@ -1157,7 +1159,7 @@ fn scan_pack_assets(assets: &Path, out: &mut Vec<Rename>, seen_paths: &mut HashS
         }
         // Resolve CEM model texture-to-entity links first. The generic
         // directory pass below is a fallback for packs without .jem/.jpm data.
-        scan_cem_models(&root, out, seen_paths);
+        scan_cem_models(&root, out, seen_paths, cem_variants);
         scan_cem_dir(
             &root.join("optifine/random/entity"),
             &format!("assets/{namespace}/optifine/random/entity"),
@@ -1201,7 +1203,7 @@ fn walk_dir(
     }
 }
 
-fn scan_zip_pack(path: &Path, out: &mut Vec<Rename>, seen_paths: &mut HashSet<String>) {
+fn scan_zip_pack(path: &Path, out: &mut Vec<Rename>, seen_paths: &mut HashSet<String>, cem_variants: &mut HashMap<String, String>) {
     let Ok(file) = std::fs::File::open(path) else {
         return;
     };
