@@ -4,7 +4,8 @@ A native Horizon port of the RP Renames resource-pack browser.
 
 ## Current implementation
 
-- Scans unpacked and ZIP resource packs for CIT `.properties` files without extracting archives.
+- Scans only enabled resource packs from `options.txt`, highest priority first; the top-priority file wins when packs contain the same asset path.
+- Scans unpacked and ZIP resource packs without extracting archives.
 - Recognizes OptiFine, MCPatcher and CIT Resewn CIT directory layouts.
 - Parses `items` / `matchItems`, including multiple targets, Java `.properties` escaping/continuations, and component or legacy custom-name properties.
 - Retains CIT custom-name patterns, stack-size ranges, damage ranges, enchantment IDs/levels and description metadata.
@@ -18,7 +19,6 @@ A native Horizon port of the RP Renames resource-pack browser.
 ## Remaining work
 
 - Full CIT matching: enchantment predicates, percentage damage, arbitrary NBT/components, item-tag expansion and exact regex matching.
-- Active resource-pack filtering and pack-priority resolution.
 - Complete CEM model-to-entity/texture association and a true rendered mob preview. Current CEM discovery is a property-path heuristic and uses spawn-egg icons.
 - Enlarged/rotating 3D item preview; current item icons are standard GUI item renders.
 - Favorites, search tabs, pagination and the full original RPRenames interaction layout.
