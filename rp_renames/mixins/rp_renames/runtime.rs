@@ -847,42 +847,47 @@ fn cem_entity_from_path(path: &str) -> Option<String> {
     let last = *parts.last()?;
     let file = last.strip_suffix(".properties").unwrap_or(last);
     let model = if parts[index] == "mob" { file } else { folder };
-    let entity = match model {
-        "bear" => "polar_bear",
-        "fish" => match file {
+    // Some ETF/EMF packs keep variant-specific entity properties below a
+    // shared folder (notably horse/horse_skeleton.properties).
+    let entity = match (model, file) {
+        ("horse", "horse_skeleton" | "skeleton_horse") => "skeleton_horse",
+        ("horse", "horse_zombie" | "zombie_horse") => "zombie_horse",
+        ("horse", _) => "horse",
+        ("bear", _) => "polar_bear",
+        ("fish", _) => match file {
             "cod" => "cod",
             "salmon" => "salmon",
             "pufferfish" | "puffer_fish_big" | "puffer_fish_medium" | "puffer_fish_small" => "pufferfish",
             "tropical_a" | "tropical_b" | "tropical_fish_a" | "tropical_fish_b" => "tropical_fish",
             _ => folder,
         },
-        "skeleton" => match file {
+        ("skeleton", _) => match file {
             "bogged" => "bogged",
             "stray" => "stray",
             "parched" => "parched",
             _ => "skeleton",
         },
-        "zombie" => match file {
+        ("zombie", _) => match file {
             "drowned" => "drowned",
             "husk" => "husk",
             "zombie_villager" => "zombie_villager",
             _ => "zombie",
         },
-        "piglin" => match file {
+        ("piglin", _) => match file {
             "zombified_piglin" => "zombified_piglin",
             "piglin_brute" => "piglin_brute",
             _ => "piglin",
         },
-        "cat" if file == "ocelot" => "ocelot",
-        "cow" if file.contains("mooshroom") => "mooshroom",
-        "cow" => "cow",
-        "puffer_fish_big" | "puffer_fish_medium" | "puffer_fish_small" => "pufferfish",
-        "tropical_fish_a" | "tropical_fish_b" => "tropical_fish",
-        "creeper_charge" | "creeper_armor" => "creeper",
-        "cat_collar" => "cat",
-        "wolf_collar" => "wolf",
-        "sheep_wool" => "sheep",
-        other => other,
+        ("cat", "ocelot") => "ocelot",
+        ("cow", name) if name.contains("mooshroom") => "mooshroom",
+        ("cow", _) => "cow",
+        ("puffer_fish_big" | "puffer_fish_medium" | "puffer_fish_small", _) => "pufferfish",
+        ("tropical_fish_a" | "tropical_fish_b", _) => "tropical_fish",
+        ("creeper_charge" | "creeper_armor", _) => "creeper",
+        ("cat_collar", _) => "cat",
+        ("wolf_collar", _) => "wolf",
+        ("sheep_wool", _) => "sheep",
+        (other, _) => other,
     };
     Some(format!("minecraft:{entity}"))
 }
@@ -897,6 +902,7 @@ fn cem_preview_item(entity: &str) -> String {
         | "minecraft:horse"
         | "minecraft:skeleton_horse"
         | "minecraft:zombie_horse"
+        | "minecraft:minecart"
         | "minecraft:donkey"
         | "minecraft:mule"
         | "minecraft:llama"
@@ -1966,6 +1972,14 @@ mod tests {
         assert_eq!(
             cem_entity_from_path("assets/minecraft/optifine/random/entity/bear/bear.properties").as_deref(),
             Some("minecraft:polar_bear")
+        );
+        assert_eq!(
+            cem_entity_from_path("assets/minecraft/optifine/random/entity/horse/horse_skeleton.properties").as_deref(),
+            Some("minecraft:skeleton_horse")
+        );
+        assert_eq!(
+            cem_entity_from_path("assets/minecraft/optifine/random/entity/horse/horse_zombie.properties").as_deref(),
+            Some("minecraft:zombie_horse")
         );
         assert!(!is_cem_properties_path("assets/minecraft/optifine/cem/cow.jem"));
     }
