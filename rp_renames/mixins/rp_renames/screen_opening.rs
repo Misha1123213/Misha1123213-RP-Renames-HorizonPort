@@ -6,6 +6,7 @@ fn rp_renames_screen_opening(screen: &horizon_client::mod_api::NativeScreenView<
     // from the anvil to another screen. Some screen transitions do not
     // produce the expected close callback for the previous menu.
     if screen.menu != Some("minecraft:anvil") {
+        m::reset_scan();
         m::ANVIL_OPEN.store(false, Ordering::Relaxed);
         *m::rect() = None;
         *m::panel() = None;
