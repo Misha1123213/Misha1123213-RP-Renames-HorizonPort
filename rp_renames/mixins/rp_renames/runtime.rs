@@ -58,8 +58,51 @@ static SCANNED: AtomicBool = AtomicBool::new(false);
 pub struct Rename {
     /// e.g. "minecraft:diamond_sword", empty when unknown.
     pub item: String,
-    /// The display name (may contain & colour codes).
+    /// Human-readable example name derived from the CIT pattern.
     pub name: String,
+    /// Original CIT custom-name pattern (pattern:, regex:, ipattern:, iregex:).
+    pub name_pattern: Option<String>,
+    /// Original predicates retained for stack matching and preview details.
+    pub stack_size: Option<String>,
+    pub damage: Option<String>,
+    pub enchantment_ids: Option<String>,
+    pub enchantment_levels: Option<String>,
+    pub description: Option<String>,
+}
+
+impl Rename {
+    pub fn matches_stack(&self, item: &str, count: u32, damage: u32) -> bool {
+        if !self.item.is_empty() && self.item != item {
+            return false;
+        }
+        if self.stack_size.as_deref().is_some_and(|range| !matches_number_list(range, count)) {
+            return false;
+        }
+        if let Some(range) = self.damage.as_deref() {
+            // Percent damage needs the item's max-damage component. Keep those
+            // entries visible until that component is available in this API.
+            if !range.contains('%') && !matches_number_list(range, damage) {
+                return false;
+            }
+        }
+        true
+    }
+}
+
+fn matches_number_list(list: &str, value: u32) -> bool {
+    list.split(|c: char| c.is_whitespace() || c == ',')
+        .filter(|part| !part.is_empty())
+        .any(|part| {
+            if let Some((min, max)) = part.split_once('-') {
+                let lower = if min.is_empty() { Some(0) } else { min.parse::<u32>().ok() };
+                let upper = if max.is_empty() { None } else { max.parse::<u32>().ok() };
+                lower.is_some_and(|lo| value >= lo)
+                    && upper.is_none_or(|hi| value <= hi)
+            } else {
+                part.parse::<u32>().is_ok_and(|n| value == n)
+            }
+        })
+    }
 }
 
 pub fn short_item(item: &str) -> String {
@@ -176,50 +219,88 @@ fn split_property(line: &str) -> Option<(String, String)> {
     Some((unescape_property(key), unescape_property(rest)))
 }
 
+fn display_name_from_pattern(pattern: &str) -> String {
+    if let Some(value) = pattern.strip_prefix("ipattern:").or_else(|| pattern.strip_prefix("pattern:")) {
+        value.replace('*', "").replace('?', "_")
+    } else if let Some(value) = pattern.strip_prefix("iregex:").or_else(|| pattern.strip_prefix("regex:")) {
+        value.replace(".*", "").replace(".+", "_")
+    } else {
+        pattern.to_string()
+    }
+}
+
 pub fn parse_properties(text: &str) -> Vec<Rename> {
-    let mut name: Option<String> = None;
-    let mut items: Vec<String> = Vec::new();
+    let mut name_pattern: Option<String> = None;
+    let mut match_items: Option<String> = None;
+    let mut items: Option<String> = None;
+    let mut stack_size = None;
+    let mut damage = None;
+    let mut enchantment_ids = None;
+    let mut enchantment_levels = None;
+    let mut description = None;
 
     for line in property_logical_lines(text) {
         let Some((key, value)) = split_property(&line) else { continue };
         if key.eq_ignore_ascii_case("nbt.display.Name")
             || key.eq_ignore_ascii_case("components.minecraft:custom_name")
+            || key.eq_ignore_ascii_case("components.custom_name")
             || key.eq_ignore_ascii_case("name")
         {
-            let v = value
-                .strip_prefix("ipattern:")
-                .or_else(|| value.strip_prefix("pattern:"))
-                .or_else(|| value.strip_prefix("iregex:"))
-                .or_else(|| value.strip_prefix("regex:"))
-                .unwrap_or(&value)
-                .trim_matches('"')
-                .trim();
-            if !v.is_empty() && v != ".*" && v != ".+" && v != "*" {
-                name = Some(v.to_string());
+            if !value.is_empty() && value != ".*" && value != ".+" && value != "*" {
+                name_pattern = Some(value);
             }
-        } else if key.eq_ignore_ascii_case("items") || key.eq_ignore_ascii_case("matchItems") {
-            for target in value.split(|c: char| c.is_whitespace() || c == ',') {
-                if target.is_empty() {
-                    continue;
-                }
-                let normalized = if !target.contains(':') && !target.starts_with('#') {
-                    format!("minecraft:{target}")
-                } else {
-                    target.to_string()
-                };
-                if !items.contains(&normalized) {
-                    items.push(normalized);
-                }
-            }
+        } else if key.eq_ignore_ascii_case("matchItems") {
+            match_items = Some(value);
+        } else if key.eq_ignore_ascii_case("items") {
+            items = Some(value);
+        } else if key.eq_ignore_ascii_case("stackSize") {
+            stack_size = Some(value);
+        } else if key.eq_ignore_ascii_case("damage") {
+            damage = Some(value);
+        } else if key.eq_ignore_ascii_case("enchantmentIDs") {
+            enchantment_ids = Some(value);
+        } else if key.eq_ignore_ascii_case("enchantmentLevels") {
+            enchantment_levels = Some(value);
+        } else if key.eq_ignore_ascii_case("$rprenames.description")
+            || key.eq_ignore_ascii_case("$rpr.description")
+            || key.eq_ignore_ascii_case("$description")
+        {
+            description = Some(value);
         }
     }
 
-    let Some(name) = name else { return Vec::new() };
-    if items.is_empty() {
-        vec![Rename { item: String::new(), name }]
-    } else {
-        items.into_iter().map(|item| Rename { item, name: name.clone() }).collect()
+    let Some(pattern) = name_pattern else { return Vec::new() };
+    let display_name = display_name_from_pattern(&pattern);
+    let targets = match_items.or(items).unwrap_or_default();
+    let mut parsed_items = Vec::new();
+    for target in targets.split(|c: char| c.is_whitespace() || c == ',') {
+        if target.is_empty() || target == "air" || target == "minecraft:air" {
+            continue;
+        }
+        let normalized = if !target.contains(':') && !target.starts_with('#') {
+            format!("minecraft:{target}")
+        } else {
+            target.to_string()
+        };
+        if !parsed_items.contains(&normalized) {
+            parsed_items.push(normalized);
+        }
     }
+
+    if parsed_items.is_empty() {
+        return Vec::new();
+    }
+
+    parsed_items.into_iter().map(|item| Rename {
+        item,
+        name: display_name.clone(),
+        name_pattern: Some(pattern.clone()),
+        stack_size: stack_size.clone(),
+        damage: damage.clone(),
+        enchantment_ids: enchantment_ids.clone(),
+        enchantment_levels: enchantment_levels.clone(),
+        description: description.clone(),
+    }).collect()
 }
 
 pub fn parse_renames_txt(text: &str) -> Vec<Rename> {
@@ -236,7 +317,16 @@ pub fn parse_renames_txt(text: &str) -> Vec<Rename> {
             if name.is_empty() {
                 None
             } else {
-                Some(Rename { item, name })
+                Some(Rename {
+                    item,
+                    name,
+                    name_pattern: None,
+                    stack_size: None,
+                    damage: None,
+                    enchantment_ids: None,
+                    enchantment_levels: None,
+                    description: None,
+                })
             }
         })
         .collect()
