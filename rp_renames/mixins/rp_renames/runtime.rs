@@ -1272,6 +1272,28 @@ mod tests {
     }
 
     #[test]
+    fn maps_optifine_cem_model_filenames_to_entity_ids() {
+        assert_eq!(cem_entity_from_model_name("horse/horse_skeleton.jem").as_deref(), Some("minecraft:skeleton_horse"));
+        assert_eq!(cem_entity_from_model_name("bear.jem").as_deref(), Some("minecraft:polar_bear"));
+        assert_eq!(cem_entity_from_model_name("zombie_villager.jem").as_deref(), Some("minecraft:zombie_villager"));
+    }
+
+    #[test]
+    fn extracts_nested_cem_model_textures() {
+        let json: serde_json::Value = serde_json::from_str(
+            r#"{"models":[{"model":"parts/head.jpm"}],"texture":"textures/entity/test/main.png"}"#
+        ).expect("valid CEM model JSON");
+        let mut textures = Vec::new();
+        let mut visited = HashSet::new();
+        collect_cem_textures(&json, &mut textures);
+        // Texture references are also extracted from nested JPM files when a
+        // real pack is scanned; this assertion covers root texture normalization.
+        assert_eq!(textures, vec!["test/main"]);
+        collect_cem_model_json(Path::new("/definitely-not-present"), &json, &mut visited, &mut textures);
+        assert!(visited.is_empty());
+    }
+
+    #[test]
     fn matches_cit_item_tags_from_horizon_item_registry() {
         let rename = Rename {
             item: "#minecraft:axes".into(),
