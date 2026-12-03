@@ -34,7 +34,7 @@ fn rp_renames_hud(
     game.native_fill(batch, [panel[0], panel[1], 1.0, panel[3]], b);
     game.native_fill(batch, [panel[0] + panel[2] - 1.0, panel[1], 1.0, panel[3]], b);
 
-    let renames = m::store().lock().unwrap().clone();
+    let renames = m::current_renames(game);
     game.native_text(
         batch,
         &format!("Renames ({})", renames.len()),
