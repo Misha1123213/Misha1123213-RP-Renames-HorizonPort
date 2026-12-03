@@ -176,9 +176,9 @@ fn split_property(line: &str) -> Option<(String, String)> {
     Some((unescape_property(key), unescape_property(rest)))
 }
 
-pub fn parse_properties(text: &str) -> Option<Rename> {
+pub fn parse_properties(text: &str) -> Vec<Rename> {
     let mut name: Option<String> = None;
-    let mut item = String::new();
+    let mut items: Vec<String> = Vec::new();
 
     for line in property_logical_lines(text) {
         let Some((key, value)) = split_property(&line) else { continue };
@@ -198,21 +198,28 @@ pub fn parse_properties(text: &str) -> Option<Rename> {
                 name = Some(v.to_string());
             }
         } else if key.eq_ignore_ascii_case("items") || key.eq_ignore_ascii_case("matchItems") {
-            let first = value
-                .split(|c: char| c.is_whitespace() || c == ',')
-                .find(|part| !part.is_empty())
-                .unwrap_or("");
-            if !first.is_empty() {
-                item = if !first.contains(':') && !first.starts_with('#') {
-                    format!("minecraft:{first}")
+            for target in value.split(|c: char| c.is_whitespace() || c == ',') {
+                if target.is_empty() {
+                    continue;
+                }
+                let normalized = if !target.contains(':') && !target.starts_with('#') {
+                    format!("minecraft:{target}")
                 } else {
-                    first.to_string()
+                    target.to_string()
                 };
+                if !items.contains(&normalized) {
+                    items.push(normalized);
+                }
             }
         }
     }
 
-    name.map(|n| Rename { item, name: n })
+    let Some(name) = name else { return Vec::new() };
+    if items.is_empty() {
+        vec![Rename { item: String::new(), name }]
+    } else {
+        items.into_iter().map(|item| Rename { item, name: name.clone() }).collect()
+    }
 }
 
 pub fn parse_renames_txt(text: &str) -> Vec<Rename> {
@@ -293,9 +300,7 @@ fn scan_zip_pack(path: &Path, out: &mut Vec<Rename>) {
         }
         let mut text = String::new();
         if entry.take(1024 * 1024 + 1).read_to_string(&mut text).is_ok() {
-            if let Some(rename) = parse_properties(&text) {
-                out.push(rename);
-            }
+            out.extend(parse_properties(&text));
         }
     }
 }
@@ -328,9 +333,7 @@ fn walk_dir(dir: &Path, out: &mut Vec<Rename>) {
             walk_dir(&p, out);
         } else if p.extension().is_some_and(|e| e == "properties") {
             if let Ok(text) = std::fs::read_to_string(&p) {
-                if let Some(r) = parse_properties(&text) {
-                    out.push(r);
-                }
+                out.extend(parse_properties(&text));
             }
         }
     }
@@ -400,6 +403,8 @@ mod tests {
         let parsed = parse_properties(
             "type=item\nitems=minecraft:diamond_sword\nnbt.display.Name=ipattern:Ruby Blade\n",
         )
+        .into_iter()
+        .next()
         .expect("valid CIT rename");
         assert_eq!(parsed.item, "minecraft:diamond_sword");
         assert_eq!(parsed.name, "Ruby Blade");
@@ -426,6 +431,8 @@ mod tests {
         let parsed = parse_properties(
             "items=minecraft:diamond_sword\\\n  minecraft:stick\nnbt.display.Name=ipattern:Ruby\\ Blade\n",
         )
+        .into_iter()
+        .next()
         .expect("continued property");
         assert_eq!(parsed.item, "minecraft:diamond_sword");
         assert_eq!(parsed.name, "Ruby Blade");
@@ -436,6 +443,8 @@ mod tests {
         let parsed = parse_properties(
             "items=minecraft:stick\nnbt.display.Name=pattern:\\u0047low\n",
         )
+        .into_iter()
+        .next()
         .expect("unicode escaped name");
         assert_eq!(parsed.name, "Glow");
     }
@@ -446,6 +455,8 @@ mod tests {
         let parsed = parse_properties(
             "items=minecraft:stick\ncomponents.minecraft:custom_name=ipattern:Arcane Stick\n",
         )
+        .into_iter()
+        .next()
         .expect("component custom name");
         assert_eq!(parsed.name, "Arcane Stick");
     }
@@ -456,8 +467,23 @@ mod tests {
         let parsed = parse_properties(
             "items=diamond_sword\nnbt.display.Name=ipattern:Ruby Blade\n",
         )
+        .into_iter()
+        .next()
         .expect("vanilla item id");
         assert_eq!(parsed.item, "minecraft:diamond_sword");
+    }
+
+
+    #[test]
+    fn expands_multiple_item_targets_from_one_cit_file() {
+        let parsed = parse_properties(
+            "items=minecraft:diamond_sword minecraft:stick,minecraft:apple\nnbt.display.Name=ipattern:Shared Name\n",
+        );
+        assert_eq!(parsed.len(), 3);
+        assert_eq!(parsed[0].item, "minecraft:diamond_sword");
+        assert_eq!(parsed[1].item, "minecraft:stick");
+        assert_eq!(parsed[2].item, "minecraft:apple");
+        assert!(parsed.iter().all(|r| r.name == "Shared Name"));
     }
 
 }
