@@ -938,10 +938,12 @@ fn parse_cem_model_textures(
                 }
                 let namespace = namespace_root.file_name().and_then(|name| name.to_str()).unwrap_or("");
                 let virtual_path = format!("assets/{namespace}/{base}/{file_name}");
-                if !seen_paths.insert(virtual_path) {
+                if seen_paths.contains(&virtual_path) && !pack_cem_paths.contains(&virtual_path) {
                     continue;
                 }
                 if let Ok(bytes) = std::fs::read(&properties_path) {
+                    seen_paths.insert(virtual_path.clone());
+                    pack_cem_paths.insert(virtual_path);
                     out.extend(parse_cem_properties(&decode_properties_bytes(&bytes), &entity));
                 }
             }
