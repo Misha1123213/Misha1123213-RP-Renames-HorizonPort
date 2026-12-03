@@ -264,7 +264,7 @@ pub fn scan(config_dir: &Path) {
 // --- panel geometry ------------------------------------------------------------
 
 pub const PANEL_W: f32 = 110.0;
-pub const LINE_H: f32 = 11.0;
+pub const LINE_H: f32 = 18.0;
 
 /// Panel to the right of the anvil window, or to its left if there is
 /// no room. `screen_w` is the GUI width probed from Corners.
