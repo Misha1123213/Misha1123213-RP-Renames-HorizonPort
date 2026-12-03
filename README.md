@@ -9,7 +9,7 @@ A native Horizon port of the RP Renames resource-pack browser.
 - Recognizes OptiFine, MCPatcher and CIT Resewn CIT directory layouts.
 - Parses `items` / `matchItems`, including multiple targets, Java `.properties` escaping/continuations, and component or legacy custom-name properties.
 - Retains CIT custom-name patterns, stack-size ranges, damage ranges, enchantment IDs/levels and description metadata.
-- Filters the anvil list against the actual first input stack reported by Horizon, including stack-size ranges, absolute/percentage damage ranges, and enchantment ID/level predicates.
+- Filters the anvil list against the actual first input stack reported by Horizon, including item-tag expansion, stack-size ranges, absolute/percentage damage ranges, and enchantment ID/level predicates.
 - Draws resolved item icons and representative CIT preview stacks (count, damage and enchantments), plus a 32px enlarged selected-entry preview and CEM entity labels with spawn-egg icons.
 - Scans OptiFine `random/entity` and `mob` property paths for `name.N` / `skins.N` CEM rename entries.
 - Clicking a row selects all text in Horizon's native anvil rename editor and inserts the chosen name through its normal station update path.
@@ -18,7 +18,7 @@ A native Horizon port of the RP Renames resource-pack browser.
 
 ## Remaining work
 
-- Remaining CIT matching: arbitrary NBT/components, item-tag expansion and exact regex matching.
+- Remaining CIT matching: arbitrary NBT/components and exact regex matching.
 - Complete CEM model-to-entity/texture association and a true rendered mob preview. Current CEM discovery is a property-path heuristic and uses spawn-egg icons.
 - A true rotating 3D item viewport; the selected-item detail preview currently scales Horizon's standard GUI item render.
 - Favorites, search tabs, pagination and the full original RPRenames interaction layout.
