@@ -36,11 +36,11 @@ fn rp_renames_screen_click(
     if idx >= renames.len() {
         return;
     }
-    *m::selected() = Some(idx);
-    let r = &renames[idx];
-    if right {
+    if right || !game.station_typing() {
         return;
     }
+    *m::selected() = Some(idx);
+    let r = &renames[idx];
 
     // Horizon's station editor exposes the same select-all + text insertion
     // operations used by its native Ctrl+A and typing handlers. This updates
