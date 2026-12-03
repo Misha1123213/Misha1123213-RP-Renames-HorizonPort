@@ -411,7 +411,6 @@ fn cem_entity_from_path(path: &str) -> Option<String> {
 }
 
 fn parse_cem_properties(text: &str, entity: &str) -> Vec<Rename> {
-    let mut names = Vec::new();
     let mut skins = Vec::new();
     for line in property_logical_lines(text) {
         let Some((key, value)) = split_property(&line) else { continue };
@@ -419,26 +418,6 @@ fn parse_cem_properties(text: &str, entity: &str) -> Vec<Rename> {
             if !value.is_empty() {
                 skins.push((index.to_string(), value));
             }
-        }
-        if let Some(index) = key.strip_prefix("name.") {
-            if value.is_empty() {
-                continue;
-            }
-            let skin = skins.iter().find(|(skin_index, _)| skin_index == index)
-                .map(|(_, skin)| skin.clone());
-            if skin.as_ref().is_some_and(|skin| names.iter().any(|(old_skin, _): &(Option<String>, String)| old_skin.as_ref() == Some(skin))) {
-                continue;
-            }
-            let name = display_name_from_pattern(&value);
-            names.push((skin, value));
-            let preview = format!("{}_spawn_egg", entity);
-            let preview = if entity == "minecraft:iron_golem" || entity == "minecraft:snow_golem" {
-                "minecraft:name_tag".to_string()
-            } else {
-                preview
-            };
-            let _ = name;
-            let _ = preview;
         }
     }
 
@@ -450,14 +429,16 @@ fn parse_cem_properties(text: &str, entity: &str) -> Vec<Rename> {
         if value.is_empty() {
             continue;
         }
-        let skin = skins.iter().find(|(skin_index, _)| skin_index == index).map(|(_, skin)| skin.clone());
+        let skin = skins.iter()
+            .find(|(skin_index, _)| skin_index == index)
+            .map(|(_, skin)| skin.clone());
         if let Some(skin_value) = skin.as_ref() {
             if seen_skins.contains(skin_value) {
                 continue;
             }
             seen_skins.push(skin_value.clone());
         }
-        let preview = format!("{}_spawn_egg", entity);
+
         result.push(Rename {
             item: "minecraft:name_tag".into(),
             name: display_name_from_pattern(&value),
@@ -468,7 +449,7 @@ fn parse_cem_properties(text: &str, entity: &str) -> Vec<Rename> {
             enchantment_levels: None,
             description: None,
             entity: Some(entity.to_string()),
-            preview_item: Some(preview),
+            preview_item: Some(format!("{}_spawn_egg", entity)),
         });
     }
     result
