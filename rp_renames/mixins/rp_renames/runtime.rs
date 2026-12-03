@@ -63,6 +63,10 @@ pub struct Rename {
     pub enchantment_ids: Option<String>,
     pub enchantment_levels: Option<String>,
     pub description: Option<String>,
+    /// CEM entity id for mob renames; CIT entries leave this empty.
+    pub entity: Option<String>,
+    /// Item shown as the row's preview icon (spawn egg for CEM entries).
+    pub preview_item: Option<String>,
 }
 
 impl Rename {
@@ -310,6 +314,8 @@ pub fn parse_properties(text: &str) -> Vec<Rename> {
         enchantment_ids: enchantment_ids.clone(),
         enchantment_levels: enchantment_levels.clone(),
         description: description.clone(),
+        entity: None,
+        preview_item: Some(item.clone()),
     }).collect()
 }
 
@@ -336,6 +342,8 @@ pub fn parse_renames_txt(text: &str) -> Vec<Rename> {
                     enchantment_ids: None,
                     enchantment_levels: None,
                     description: None,
+                    entity: None,
+                    preview_item: if item.is_empty() { None } else { Some(item.clone()) },
                 })
             }
         })
@@ -375,6 +383,116 @@ fn is_cit_properties_path(path: &str) -> bool {
         && parts.last().is_some_and(|name| name.ends_with(".properties"))
 }
 
+fn is_cem_properties_path(path: &str) -> bool {
+    path.ends_with(".properties")
+        && (path.contains("/optifine/random/entity/")
+            || path.contains("/optifine/mob/"))
+}
+
+fn cem_entity_from_path(path: &str) -> Option<String> {
+    let parts: Vec<&str> = path.split('/').collect();
+    let index = parts.iter().position(|part| *part == "entity")
+        .or_else(|| parts.iter().position(|part| *part == "mob"))?;
+    let raw = *parts.get(index + 1)?;
+    let model = raw.strip_suffix(".properties").unwrap_or(raw);
+    let entity = match model {
+        "bear" => "polar_bear",
+        "mooshroom" => "mooshroom",
+        "puffer_fish_big" | "puffer_fish_medium" | "puffer_fish_small" => "pufferfish",
+        "tropical_fish_a" | "tropical_fish_b" => "tropical_fish",
+        "creeper_charge" | "creeper_armor" => "creeper",
+        "cat_collar" => "cat",
+        "wolf_collar" => "wolf",
+        "sheep_wool" => "sheep",
+        "zombie" | "drowned" | "husk" | "zombie_villager" => model,
+        other => other,
+    };
+    Some(format!("minecraft:{entity}"))
+}
+
+fn parse_cem_properties(text: &str, entity: &str) -> Vec<Rename> {
+    let mut names = Vec::new();
+    let mut skins = Vec::new();
+    for line in property_logical_lines(text) {
+        let Some((key, value)) = split_property(&line) else { continue };
+        if let Some(index) = key.strip_prefix("skins.") {
+            if !value.is_empty() {
+                skins.push((index.to_string(), value));
+            }
+        }
+        if let Some(index) = key.strip_prefix("name.") {
+            if value.is_empty() {
+                continue;
+            }
+            let skin = skins.iter().find(|(skin_index, _)| skin_index == index)
+                .map(|(_, skin)| skin.clone());
+            if skin.as_ref().is_some_and(|skin| names.iter().any(|(old_skin, _): &(Option<String>, String)| old_skin.as_ref() == Some(skin))) {
+                continue;
+            }
+            let name = display_name_from_pattern(&value);
+            names.push((skin, value));
+            let preview = format!("{}_spawn_egg", entity);
+            let preview = if entity == "minecraft:iron_golem" || entity == "minecraft:snow_golem" {
+                "minecraft:name_tag".to_string()
+            } else {
+                preview
+            };
+            let _ = name;
+            let _ = preview;
+        }
+    }
+
+    let mut result = Vec::new();
+    let mut seen_skins: Vec<String> = Vec::new();
+    for line in property_logical_lines(text) {
+        let Some((key, value)) = split_property(&line) else { continue };
+        let Some(index) = key.strip_prefix("name.") else { continue };
+        if value.is_empty() {
+            continue;
+        }
+        let skin = skins.iter().find(|(skin_index, _)| skin_index == index).map(|(_, skin)| skin.clone());
+        if let Some(skin_value) = skin.as_ref() {
+            if seen_skins.contains(skin_value) {
+                continue;
+            }
+            seen_skins.push(skin_value.clone());
+        }
+        let preview = format!("{}_spawn_egg", entity);
+        result.push(Rename {
+            item: "minecraft:name_tag".into(),
+            name: display_name_from_pattern(&value),
+            name_pattern: Some(value),
+            stack_size: None,
+            damage: None,
+            enchantment_ids: None,
+            enchantment_levels: None,
+            description: None,
+            entity: Some(entity.to_string()),
+            preview_item: Some(preview),
+        });
+    }
+    result
+}
+
+fn scan_cem_dir(dir: &Path, out: &mut Vec<Rename>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            scan_cem_dir(&path, out);
+        } else if path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("properties")) {
+            let path_text = path.to_string_lossy().replace('\\\\', "/");
+            if let Some(entity) = cem_entity_from_path(&path_text) {
+                if let Ok(text) = std::fs::read_to_string(&path) {
+                    out.extend(parse_cem_properties(&text, &entity));
+                }
+            }
+        }
+    }
+}
+
 fn scan_zip_pack(path: &Path, out: &mut Vec<Rename>) {
     let Ok(file) = std::fs::File::open(path) else {
         return;
@@ -389,7 +507,10 @@ fn scan_zip_pack(path: &Path, out: &mut Vec<Rename>) {
         let Ok(mut entry) = archive.by_index(index) else {
             continue;
         };
-        if !is_cit_properties_path(entry.name()) {
+        let entry_path = entry.name().to_string();
+        let is_cit = is_cit_properties_path(&entry_path);
+        let is_cem = is_cem_properties_path(&entry_path);
+        if !is_cit && !is_cem {
             continue;
         }
 
@@ -400,7 +521,11 @@ fn scan_zip_pack(path: &Path, out: &mut Vec<Rename>) {
         }
         let mut text = String::new();
         if entry.take(1024 * 1024 + 1).read_to_string(&mut text).is_ok() {
-            out.extend(parse_properties(&text));
+            if is_cit {
+                out.extend(parse_properties(&text));
+            } else if let Some(entity) = cem_entity_from_path(&entry_path) {
+                out.extend(parse_cem_properties(&text, &entity));
+            }
         }
     }
 }
@@ -420,6 +545,8 @@ fn scan_pack_assets(assets: &Path, out: &mut Vec<Rename>) {
         ] {
             walk_dir(&root.join(rel), out);
         }
+        scan_cem_dir(&root.join("optifine/random/entity"), out);
+        scan_cem_dir(&root.join("optifine/mob"), out);
     }
 }
 
@@ -604,6 +731,8 @@ mod tests {
             enchantment_ids: None,
             enchantment_levels: None,
             description: None,
+            entity: None,
+            preview_item: Some("minecraft:diamond_sword".into()),
         };
         assert!(rename.matches_stack("minecraft:diamond_sword", 3, 25));
         assert!(!rename.matches_stack("minecraft:diamond_sword", 1, 25));
