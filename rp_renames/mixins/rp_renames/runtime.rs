@@ -1211,6 +1211,7 @@ fn scan_zip_pack(path: &Path, out: &mut Vec<Rename>, seen_paths: &mut HashSet<St
 
     let mut cem_model_files: HashMap<String, Vec<u8>> = HashMap::new();
     let mut cem_property_files: HashMap<String, Vec<u8>> = HashMap::new();
+    let mut cem_config_files: HashMap<String, Vec<u8>> = HashMap::new();
     let mut cem_archive_bytes = 0usize;
     const MAX_CEM_ARCHIVE_BYTES: usize = 16 * 1024 * 1024;
 
@@ -1225,7 +1226,9 @@ fn scan_zip_pack(path: &Path, out: &mut Vec<Rename>, seen_paths: &mut HashSet<St
         let is_cem_property = is_cem_properties_path(&entry_path);
         let is_cem_model = entry_path.contains("/optifine/cem/")
             && (entry_path.ends_with(".jem") || entry_path.ends_with(".jpm"));
-        if !is_cit && !is_cem_property && !is_cem_model {
+        let is_cem_config = entry_path.contains("/optifine/cem/")
+            && entry_path.ends_with(".properties");
+        if !is_cit && !is_cem_property && !is_cem_model && !is_cem_config {
             continue;
         }
 
@@ -1254,9 +1257,26 @@ fn scan_zip_pack(path: &Path, out: &mut Vec<Rename>, seen_paths: &mut HashSet<St
                 if seen_paths.insert(entry_path.clone()) {
                     cem_model_files.insert(entry_path, bytes);
                 }
+            } else if is_cem_config {
+                if seen_paths.insert(entry_path.clone()) {
+                    cem_config_files.insert(entry_path, bytes);
+                }
             } else {
                 cem_property_files.insert(entry_path, bytes);
             }
+        }
+    }
+
+    // Resolve model variants declared by optifine/cem/*.properties.
+    let mut cem_variants = HashMap::new();
+    for (config_path, bytes) in &cem_config_files {
+        let Some(marker) = config_path.find("/optifine/cem/") else { continue };
+        let cem_root = &config_path[..marker + "/optifine/cem".len()];
+        let relative = &config_path[marker + "/optifine/cem/".len()..];
+        let Some(model_base) = relative.strip_suffix(".properties") else { continue };
+        let properties = decode_properties_bytes(bytes);
+        for (variant, entity) in cem_model_variants(&properties, model_base) {
+            cem_variants.insert(format!("{cem_root}/{variant}"), entity);
         }
     }
 
@@ -1267,7 +1287,9 @@ fn scan_zip_pack(path: &Path, out: &mut Vec<Rename>, seen_paths: &mut HashSet<St
         let Some(marker) = model_path.find("/optifine/cem/") else { continue };
         let cem_root = &model_path[..marker + "/optifine/cem".len()];
         let relative = &model_path[marker + "/optifine/cem/".len()..];
-        let Some(entity) = cem_entity_from_model_name(relative) else { continue };
+        let entity = cem_variants.get(model_path).cloned()
+            .or_else(|| cem_entity_from_model_name(relative));
+        let Some(entity) = entity else { continue };
         let Ok(json) = serde_json::from_slice::<serde_json::Value>(bytes) else { continue };
 
         let mut textures = Vec::new();
