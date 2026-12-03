@@ -811,6 +811,8 @@ fn collect_cem_textures(value: &serde_json::Value, out: &mut Vec<String>) {
             for (key, child) in map {
                 if key == "texture" {
                     if let Some(texture) = child.as_str() {
+                        let texture = texture.strip_prefix("minecraft:").unwrap_or(texture);
+                        let texture = texture.trim_start_matches("./").trim_start_matches('/');
                         let texture = texture.strip_suffix(".png").unwrap_or(texture);
                         let texture = texture.strip_prefix("textures/entity/").unwrap_or(texture);
                         if !texture.is_empty() && !out.iter().any(|existing| existing == texture) {
@@ -872,8 +874,9 @@ fn collect_cem_model_json(
                             if !relative.components().any(|part| matches!(part, std::path::Component::ParentDir | std::path::Component::RootDir | std::path::Component::Prefix(_))) {
                                 let model_path = cem_root.join(relative);
                                 let key = model_path.to_string_lossy().to_string();
-                                if visited.insert(key) {
+                                if !visited.contains(&key) {
                                     if let Ok(bytes) = std::fs::read(&model_path) {
+                                        visited.insert(key);
                                         if let Ok(model_json) = serde_json::from_slice::<serde_json::Value>(&bytes) {
                                             collect_cem_textures(&model_json, textures);
                                             collect_cem_model_json(cem_root, &model_json, visited, textures);
@@ -905,7 +908,8 @@ fn parse_cem_model_textures(
     let Ok(bytes) = std::fs::read(model_path) else { return };
     let Ok(json) = serde_json::from_slice::<serde_json::Value>(&bytes) else { return };
     let Some(relative) = model_path.strip_prefix(cem_root).ok().and_then(|p| p.to_str()) else { return };
-    let Some(entity) = cem_entity_from_model_name(relative) else { return };
+    let relative = relative.replace('\\', "/");
+    let Some(entity) = cem_entity_from_model_name(&relative) else { return };
     let mut textures = Vec::new();
     let mut visited = HashSet::new();
     collect_cem_textures(&json, &mut textures);
