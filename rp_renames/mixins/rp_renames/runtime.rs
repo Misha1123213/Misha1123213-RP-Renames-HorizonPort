@@ -1525,6 +1525,17 @@ mod tests {
     }
 
     #[test]
+    fn maps_cem_models_property_variants_to_the_base_entity() {
+        let variants = cem_model_variants(
+            "models.1=1\nmodels.2=2\nmodels.3=3\n",
+            "cow",
+        );
+        assert_eq!(variants.get("cow.jem").map(String::as_str), Some("minecraft:cow"));
+        assert_eq!(variants.get("cow2.jem").map(String::as_str), Some("minecraft:cow"));
+        assert_eq!(variants.get("cow3.jem").map(String::as_str), Some("minecraft:cow"));
+    }
+
+    #[test]
     fn extracts_nested_cem_model_textures() {
         let json: serde_json::Value = serde_json::from_str(
             r#"{"models":[{"model":"parts/head.jpm"}],"texture":"textures/entity/test/main.png"}"#
