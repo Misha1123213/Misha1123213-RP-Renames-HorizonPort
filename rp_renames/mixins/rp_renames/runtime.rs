@@ -83,17 +83,41 @@ impl Rename {
             && self.entity == other.entity
     }
 
-    pub fn matches_stack(&self, item: &str, count: u32, damage: u32) -> bool {
-        if !self.item.is_empty() && self.item != item {
+    pub fn matches_stack(&self, stack: &horizon_client::items::ItemStack) -> bool {
+        if !self.item.is_empty() && self.item != stack.item.as_ref() {
             return false;
         }
-        if self.stack_size.as_deref().is_some_and(|range| !matches_number_list(range, count)) {
+        if self.stack_size.as_deref().is_some_and(|range| !matches_number_list(range, stack.count)) {
             return false;
         }
         if let Some(range) = self.damage.as_deref() {
             // Percent damage needs the item's max-damage component. Keep those
             // entries visible until that component is available in this API.
-            if !range.contains('%') && !matches_number_list(range, damage) {
+            if !range.contains('%') && !matches_number_list(range, stack.damage) {
+                return false;
+            }
+        }
+        if let Some(ids) = self.enchantment_ids.as_deref() {
+            let Some(data) = stack.extra.as_deref() else {
+                return false;
+            };
+            let matches_enchantment = data.enchantments.iter()
+                .chain(data.stored_enchantments.iter())
+                .any(|(id, level)| {
+                    let id_matches = ids.split(|c: char| c.is_whitespace() || c == ',')
+                        .filter(|candidate| !candidate.is_empty())
+                        .any(|candidate| {
+                            let candidate = if candidate.contains(':') {
+                                candidate.to_string()
+                            } else {
+                                format!("minecraft:{candidate}")
+                            };
+                            candidate == id.as_ref()
+                        });
+                    id_matches && self.enchantment_levels.as_deref()
+                        .map_or(true, |range| matches_number_list(range, *level))
+                });
+            if !matches_enchantment {
                 return false;
             }
         }
@@ -126,7 +150,7 @@ pub fn current_renames(game: &mut crate::game::Game<'_>) -> Vec<Rename> {
     match input {
         Some(stack) => all
             .into_iter()
-            .filter(|rename| rename.matches_stack(&stack.item, stack.count, stack.damage))
+            .filter(|rename| rename.matches_stack(&stack))
             .collect(),
         None => all,
     }
@@ -793,6 +817,29 @@ mod tests {
     }
 
     #[test]
+    fn matches_cit_enchantment_ids_and_levels() {
+        let rename = Rename {
+            item: "minecraft:diamond_sword".into(),
+            name: "Sharp".into(),
+            name_pattern: None,
+            stack_size: None,
+            damage: None,
+            enchantment_ids: Some("minecraft:sharpness smite".into()),
+            enchantment_levels: Some("3-5".into()),
+            description: None,
+            entity: None,
+            preview_item: Some("minecraft:diamond_sword".into()),
+        };
+        let mut stack = horizon_client::items::ItemStack::new("minecraft:diamond_sword", 1);
+        let mut data = Box::new(Default::default());
+        data.enchantments.push((std::sync::Arc::from("minecraft:sharpness"), 4));
+        stack.extra = Some(data);
+        assert!(rename.matches_stack(&stack));
+        stack.extra.as_mut().unwrap().enchantments[0].1 = 2;
+        assert!(!rename.matches_stack(&stack));
+    }
+
+    #[test]
     fn parses_cem_names_and_entity_from_properties() {
         let parsed = parse_cem_properties(
             "skins.1=1\nname.1=pattern:Angry*\nskins.2=2\nname.2=iregex:.*Blue\n",
@@ -831,10 +878,17 @@ mod tests {
             entity: None,
             preview_item: Some("minecraft:diamond_sword".into()),
         };
-        assert!(rename.matches_stack("minecraft:diamond_sword", 3, 25));
-        assert!(!rename.matches_stack("minecraft:diamond_sword", 1, 25));
-        assert!(!rename.matches_stack("minecraft:diamond_sword", 3, 60));
-        assert!(!rename.matches_stack("minecraft:stick", 3, 25));
+        let mut stack = horizon_client::items::ItemStack::new("minecraft:diamond_sword", 3);
+        stack.damage = 25;
+        assert!(rename.matches_stack(&stack));
+        stack.count = 1;
+        assert!(!rename.matches_stack(&stack));
+        stack.count = 3;
+        stack.damage = 60;
+        assert!(!rename.matches_stack(&stack));
+        stack.item = std::sync::Arc::from("minecraft:stick");
+        stack.damage = 25;
+        assert!(!rename.matches_stack(&stack));
     }
 
     #[test]
