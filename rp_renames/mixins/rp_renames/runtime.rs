@@ -73,29 +73,50 @@ pub fn short_item(item: &str) -> String {
 pub fn parse_properties(text: &str) -> Option<Rename> {
     let mut name: Option<String> = None;
     let mut item = String::new();
-    for line in text.lines() {
-        let line = line.trim();
+
+    // CIT files are Java .properties files. OptiFine uses `items`, while
+    // newer CIT implementations also accept `matchItems`.
+    for raw in text.lines() {
+        let line = raw.trim().trim_start_matches('\u{feff}');
         if line.is_empty() || line.starts_with('#') || line.starts_with('!') {
             continue;
         }
-        let Some((key, value)) = line.split_once('=') else {
-            continue;
-        };
-        let key = key.trim();
-        let value = value.trim();
-        if key == "nbt.display.Name" {
+        let split = line.find('=').or_else(|| line.find(':'));
+        let Some(pos) = split else { continue };
+        let key = line[..pos].trim();
+        let value = line[pos + 1..].trim();
+        if key.eq_ignore_ascii_case("nbt.display.Name")
+            || key.eq_ignore_ascii_case("nbt.display.name")
+        {
+            // Keep the actual display-name pattern, but discard CIT matching
+            // operators which are not part of the name shown to the player.
             let v = value
-                .strip_prefix("iregex:")
-                .or_else(|| value.strip_prefix("regex:"))
+                .strip_prefix("ipattern:")
                 .or_else(|| value.strip_prefix("pattern:"))
-                .unwrap_or(value);
-            if !v.is_empty() && v != ".*" && v != ".+" {
+                .or_else(|| value.strip_prefix("iregex:"))
+                .or_else(|| value.strip_prefix("regex:"))
+                .unwrap_or(value)
+                .trim_matches('"')
+                .trim();
+            if !v.is_empty() && v != ".*" && v != ".+" && v != "*" {
                 name = Some(v.to_string());
             }
-        } else if key == "items" {
-            item = value.split_whitespace().next().unwrap_or("").to_string();
+        } else if key.eq_ignore_ascii_case("items")
+            || key.eq_ignore_ascii_case("matchItems")
+            || key.eq_ignore_ascii_case("matchitems")
+        {
+            // Store the first target for the compact list UI. The full token
+            // is retained when it is a single item identifier.
+            let first = value
+                .split(|c: char| c.is_whitespace() || c == ',')
+                .find(|part| !part.is_empty())
+                .unwrap_or("");
+            if !first.is_empty() {
+                item = first.to_string();
+            }
         }
     }
+
     name.map(|n| Rename { item, name: n })
 }
 
