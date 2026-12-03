@@ -450,4 +450,14 @@ mod tests {
         assert_eq!(parsed.name, "Arcane Stick");
     }
 
+
+    #[test]
+    fn normalizes_unqualified_vanilla_item_ids() {
+        let parsed = parse_properties(
+            "items=diamond_sword\nnbt.display.Name=ipattern:Ruby Blade\n",
+        )
+        .expect("vanilla item id");
+        assert_eq!(parsed.item, "minecraft:diamond_sword");
+    }
+
 }
