@@ -263,7 +263,6 @@ fn matches_number_list(list: &str, value: u32) -> bool {
                 part.parse::<u32>().is_ok_and(|n| value == n)
             }
         })
-    }
 }
 
 /// Current list for the anvil input stack, using Horizon's synced menu view.
