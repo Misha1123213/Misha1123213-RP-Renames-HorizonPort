@@ -140,6 +140,17 @@ fn split_property(line: &str) -> Option<(String, String)> {
     if line.is_empty() || line.starts_with('#') || line.starts_with('!') {
         return None;
     }
+    // Component-based CIT formats use a colon inside this property key;
+    // the '=' after the complete key is the actual key/value separator.
+    const COMPONENT_NAME: &str = "components.minecraft:custom_name";
+    if let Some(rest) = line.strip_prefix(COMPONENT_NAME) {
+        if let Some(value) = rest.strip_prefix('=').or_else(|| {
+            rest.strip_prefix(' ').or_else(|| rest.strip_prefix('\t'))
+        }) {
+            return Some((COMPONENT_NAME.to_string(), unescape_property(value.trim_start())));
+        }
+    }
+
     let mut escaped = false;
     let mut split = None;
     for (index, c) in line.char_indices() {
