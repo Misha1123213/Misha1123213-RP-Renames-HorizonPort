@@ -1477,7 +1477,7 @@ mod tests {
 
         // ZIP-pack model references may include the CEM root or ./ prefix.
         let prefixed: serde_json::Value = serde_json::from_str(
-            r#"{"models":[{"model":"optifine/cem/parts/head.jpm"}]}"#
+            r#"{"models":[{"model":"optifine/cem/parts/helmet.jpm"}]}"#
         ).expect("valid prefixed CEM model JSON");
         let mut prefixed_visited = HashSet::new();
         collect_cem_model_json_from_map(
@@ -1498,7 +1498,7 @@ mod tests {
             &mut dotted_visited,
             &mut textures,
         );
-        assert_eq!(textures, vec!["test/main", "test/head"]);
+        assert_eq!(textures, vec!["test/main", "test/head", "test/helmet"]);
 
         let mut missing_visited = HashSet::new();
         collect_cem_model_json(
