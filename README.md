@@ -10,7 +10,7 @@ A native Horizon port of the RP Renames resource-pack browser.
 - Parses `items` / `matchItems`, including multiple targets, Java `.properties` ISO-8859-1 decoding, escaping/continuations, and component or legacy custom-name properties.
 - Retains CIT custom-name patterns, stack-size ranges, damage ranges, enchantment IDs/levels and description metadata.
 - Filters the anvil list against the actual first input stack reported by Horizon, including item-tag expansion, stack-size ranges, absolute/percentage damage ranges, and enchantment ID/level predicates.
-- Draws resolved item icons and representative CIT preview stacks (count, damage and enchantments), plus a 32px enlarged selected-entry preview. Selecting a CEM entry also shows Horizon's depth-buffered, cursor-rotated 3D player/equipment preview (the local player's current appearance, not the selected mob's CEM model).
+- Draws resolved item icons and representative CIT preview stacks (count, damage and enchantments), plus a 32px enlarged selected-entry preview. Selected CEM entries are routed to a preview path that attempts to render the selected mob through Horizon's CEM-aware mob renderer; this path still needs an SDK build and in-game validation.
 - Scans OptiFine `random/entity` and `mob` property paths for `name.N` / `skins.N` CEM rename entries; for unpacked and ZIP packs, follows `.jem` model JSON and nested `.jpm` references (including `optifine/cem/`-rooted and `./`-relative paths) to associate texture property files with model entity IDs.
 - Clicking a row selects all text in Horizon's native anvil rename editor and inserts the chosen name through its normal station update path.
 - Clears overlay state when a non-anvil screen opens.
@@ -19,13 +19,19 @@ A native Horizon port of the RP Renames resource-pack browser.
 ## Remaining work
 
 - Remaining CIT matching: arbitrary NBT/components and exact regex matching.
-- Expand the partial `.jem` / `.jpm` model-to-entity mapping to the full vanilla CEM model registry and render the selected mob's actual CEM model. The current 3D preview shows the local player and currently equipped gear, not the selected CEM target.
+- Expand the partial `.jem` / `.jpm` model-to-entity mapping to the full vanilla CEM model registry and validate the selected-mob CEM preview in-game.
+- Add general support for modern vanilla item-model definitions and their custom-name conditions. This is needed for test coverage against KSEPSP, which documents vanilla custom-item rendering rather than an OptiFine CIT dependency; this must remain pack-agnostic.
+- Add generic support for entity rename rules used by ETF/EMF resource packs, separately from OptiFine CEM parsing.
 - A true rotating 3D item viewport; the selected-item detail preview currently scales Horizon's standard GUI item render.
 - Favorites, search tabs, pagination and the full original RPRenames interaction layout.
 
 ## Build and validation
 
 This repository contains Horizon mixin sources, not a standalone Cargo crate. The exact pinned Horizon revision (`fdc87aecdbd116bf1e08adcd062fcbaea8c2e2ca`) contains the `zip` 9.1.3 and `serde_json` 1.0.151 dependencies, the item-model drawing API, and the station editor methods used by this port. A native build against the launcher SDK is still required. The tests are added but have not yet been executed against the target Horizon SDK.
+
+## Test resource pack
+
+KSEPSP is used as a compatibility fixture, not as a hard-coded target. Its documentation describes the 9.5.1 pack for Minecraft 1.21.5+ as using vanilla resource-pack features for custom item textures, and says entity renames require ETF and EMF. This exposes compatibility work beyond the current OptiFine/MCPatcher/CIT Resewn and OptiFine CEM scanners: modern vanilla item-model definitions and ETF/EMF entity rename conventions must be handled generically. The pack archive itself has not yet been downloaded or parsed, so the exact JSON layouts still need inspection.
 
 See the open implementation PR for the current incremental changes:
 https://github.com/Misha1123213/Misha1123213-RP-Renames-HorizonPort/pull/1
