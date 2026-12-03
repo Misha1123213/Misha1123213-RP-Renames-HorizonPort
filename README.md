@@ -9,9 +9,10 @@ A native Horizon port of the RP Renames resource-pack browser.
 - Recognizes OptiFine, MCPatcher and CIT Resewn CIT directory layouts, plus modern vanilla item definitions under `assets/<namespace>/items/*.json`.
 - Parses `items` / `matchItems`, including multiple targets, Java `.properties` ISO-8859-1 decoding, escaping/continuations, and component or legacy custom-name properties.
 - Retains CIT custom-name patterns, stack-size ranges, damage ranges, enchantment IDs/levels and description metadata.
+- Extracts editable `minecraft:custom_name` choices from vanilla item-model `minecraft:condition` component predicates and `minecraft:select` component cases; preview stacks receive that custom-name component so Horizon can resolve the selected custom item model.
 - Filters the anvil list against the actual first input stack reported by Horizon, including item-tag expansion, stack-size ranges, absolute/percentage damage ranges, and enchantment ID/level predicates.
 - Draws resolved item icons and representative CIT preview stacks (count, damage and enchantments), plus a 32px enlarged selected-entry preview. Selected CEM entries are routed to a preview path that attempts to render the selected mob through Horizon's CEM-aware mob renderer; this path still needs an SDK build and in-game validation.
-- Scans OptiFine `random/entity` and `mob` property paths for `name.N` / `skins.N` CEM rename entries; for unpacked and ZIP packs, follows `.jem` model JSON and nested `.jpm` references (including `optifine/cem/`-rooted and `./`-relative paths) to associate texture property files with model entity IDs.
+- Scans OptiFine `random/entity`, `mob`, ETF `etf/random/entity`, and vanilla `textures/entity` property paths for `name.N` / `names.N` plus `skins.N` / `textures.N` entity rename rules; for unpacked and ZIP packs, follows `.jem` model JSON and nested `.jpm` references to associate texture property files with model entity IDs.
 - Clicking a row selects all text in Horizon's native anvil rename editor and inserts the chosen name through its normal station update path.
 - Clears overlay state when a non-anvil screen opens.
 - Includes parser, Java-properties encoding, CEM, active-pack-order, range and enchantment regression tests (not yet executed in the target SDK).
@@ -21,7 +22,7 @@ A native Horizon port of the RP Renames resource-pack browser.
 - Remaining CIT matching: arbitrary NBT/components and exact regex matching.
 - Expand the partial `.jem` / `.jpm` model-to-entity mapping to the full vanilla CEM model registry and validate the selected-mob CEM preview in-game.
 - Expand vanilla item-model parsing to all component predicates and richer text-component serialization. Current support extracts `minecraft:custom_name` condition/select cases; other component properties are not yet catalogued.
-- Expand ETF/EMF entity rename discovery and validate it against actual `.properties` / model files. KSEPSP documents Allay renames and Skeleton Horse / Minecart vehicle names that require ETF and EMF; path aliases for Skeleton Horse have been added, but the pack archive itself has not yet been parsed.
+- Validate ETF/EMF entity rename discovery against actual `.properties` / model files. KSEPSP documents Allay renames and Skeleton Horse / Minecart vehicle names that require ETF and EMF; ETF's documented `names.N`, `textures.N`, and `etf/random/entity` conventions are now supported, but the pack archive itself has not yet been parsed.
 - A true rotating 3D item viewport; the selected-item detail preview currently scales Horizon's standard GUI item render.
 - Favorites, search tabs, pagination and the full original RPRenames interaction layout.
 
