@@ -39,18 +39,31 @@ fn rp_renames_hud(
         true,
     );
 
-    // A selected row gets a larger, resolved GUI item preview. The item
-    // renderer still builds the model normally; scaling its new HUD vertices
-    // gives a 32px detail preview without replacing the renderer or atlas.
+    // Selected CIT entries get an enlarged resolved item icon. For CEM
+    // entries, use Horizon's real depth-buffered, cursor-rotated player model
+    // preview instead: it shows the player's currently equipped appearance.
+    // This is an equipment-on-player preview, not yet the selected mob's CEM.
     if let Some(rename) = (*m::selected()).and_then(|index| renames.get(index)) {
-        let preview_item = rename.preview_item.as_deref().unwrap_or(&rename.item);
-        if !preview_item.is_empty() && preview_item != "*" {
-            let x = panel[0] + panel[2] - 36.0;
-            let y = panel[1] + 2.0;
-            let start = batch.vertices.len();
-            let stack = rename.preview_stack(game);
-            game.draw_item_model(batch, &stack, x + 8.0, y + 8.0);
-            batch.scale_since(start, x + 16.0, y + 16.0, 2.0, 2.0);
+        if rename.entity.is_some() {
+            game.draw_player_preview(
+                batch,
+                panel[0] + panel[2] - 48.0,
+                panel[1] + 2.0,
+                panel[0] + panel[2] - 4.0,
+                panel[1] + 38.0,
+                18.0,
+                0.0,
+            );
+        } else {
+            let preview_item = rename.preview_item.as_deref().unwrap_or(&rename.item);
+            if !preview_item.is_empty() && preview_item != "*" {
+                let x = panel[0] + panel[2] - 36.0;
+                let y = panel[1] + 2.0;
+                let start = batch.vertices.len();
+                let stack = rename.preview_stack(game);
+                game.draw_item_model(batch, &stack, x + 8.0, y + 8.0);
+                batch.scale_since(start, x + 16.0, y + 16.0, 2.0, 2.0);
+            }
         }
     }
 
