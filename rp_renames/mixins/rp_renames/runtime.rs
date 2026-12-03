@@ -1278,7 +1278,6 @@ fn scan_zip_pack(path: &Path, out: &mut Vec<Rename>, seen_paths: &mut HashSet<St
     }
 
     // Resolve model variants declared by optifine/cem/*.properties.
-    let mut cem_variants = HashMap::new();
     for (config_path, bytes) in &cem_config_files {
         let Some(marker) = config_path.find("/optifine/cem/") else { continue };
         let cem_root = &config_path[..marker + "/optifine/cem".len()];
@@ -1286,7 +1285,7 @@ fn scan_zip_pack(path: &Path, out: &mut Vec<Rename>, seen_paths: &mut HashSet<St
         let Some(model_base) = relative.strip_suffix(".properties") else { continue };
         let properties = decode_properties_bytes(bytes);
         for (variant, entity) in cem_model_variants(&properties, model_base) {
-            cem_variants.insert(format!("{cem_root}/{variant}"), entity);
+            cem_variants.entry(format!("{cem_root}/{variant}")).or_insert(entity);
         }
     }
 
