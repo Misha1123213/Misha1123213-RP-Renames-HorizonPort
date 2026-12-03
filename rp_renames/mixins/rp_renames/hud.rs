@@ -44,7 +44,7 @@ fn rp_renames_hud(
     // preview instead: it shows the player's currently equipped appearance.
     // This is an equipment-on-player preview, not yet the selected mob's CEM.
     if let Some(rename) = (*m::selected()).and_then(|index| renames.get(index)) {
-        if rename.entity.is_some() {
+        if let Some(entity) = rename.entity.as_deref() {
             draw_cem_mob_preview(
                 game,
                 batch,
