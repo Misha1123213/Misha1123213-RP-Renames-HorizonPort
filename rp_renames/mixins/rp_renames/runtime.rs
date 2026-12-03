@@ -965,6 +965,9 @@ fn scan_pack_assets(assets: &Path, out: &mut Vec<Rename>, seen_paths: &mut HashS
                 seen_paths,
             );
         }
+        // Resolve CEM model texture-to-entity links first. The generic
+        // directory pass below is a fallback for packs without .jem/.jpm data.
+        scan_cem_models(&root, out, seen_paths);
         scan_cem_dir(
             &root.join("optifine/random/entity"),
             &format!("assets/{namespace}/optifine/random/entity"),
@@ -977,7 +980,6 @@ fn scan_pack_assets(assets: &Path, out: &mut Vec<Rename>, seen_paths: &mut HashS
             out,
             seen_paths,
         );
-        scan_cem_models(&root, out, seen_paths);
     }
 }
 
