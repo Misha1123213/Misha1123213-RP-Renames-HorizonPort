@@ -842,25 +842,20 @@ fn collect_cem_textures(value: &serde_json::Value, out: &mut Vec<String>) {
 }
 
 fn cem_entity_from_model_name(model: &str) -> Option<String> {
-    let model = model.rsplit('/').next()?.strip_suffix(".jem").unwrap_or(model);
+    let filename = model.rsplit('/').next()?;
+    let model = filename.strip_suffix(".jem").unwrap_or(filename);
     let entity = match model {
         "bear" => "polar_bear",
-        "horse" => "horse",
         "horse_skeleton" => "skeleton_horse",
         "horse_zombie" => "zombie_horse",
+        "horse_black" | "horse_brown" | "horse_chestnut" | "horse_creamy" | "horse_darkbrown"
+        | "horse_gray" | "horse_markings_white" | "horse_white" => "horse",
         "zombie_pigman" | "pig_zombie" | "zombified_piglin" => "zombified_piglin",
         "puffer_fish" | "pufferfish" | "puffer_fish_big" | "puffer_fish_medium" | "puffer_fish_small" => "pufferfish",
         "tropical_fish" | "tropical_fish_a" | "tropical_fish_b" => "tropical_fish",
         "mooshroom" | "brown_mooshroom" | "red_mooshroom" => "mooshroom",
-        "villager" => "villager",
-        "iron_golem" => "iron_golem",
         "snowman" | "snow_golem" => "snow_golem",
         "enderdragon" | "ender_dragon" => "ender_dragon",
-        "ocelot" => "ocelot",
-        "magma_cube" => "magma_cube",
-        "cave_spider" => "cave_spider",
-        "wither_skeleton" => "wither_skeleton",
-        "zombie_villager" => "zombie_villager",
         "creeper_charge" | "creeper_armor" => "creeper",
         "sheep_wool" => "sheep",
         "cat_collar" => "cat",
