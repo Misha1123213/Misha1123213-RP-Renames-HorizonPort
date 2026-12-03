@@ -13,7 +13,7 @@ fn rp_renames_screen_click(
     if !m::ANVIL_OPEN.load(Ordering::Relaxed) {
         return;
     }
-    let Some(panel) = *m::panel() else {
+    let Some(panel) = *m::panel().lock().unwrap() else {
         return;
     };
     if !m::inside(panel, at) {
@@ -30,7 +30,7 @@ fn rp_renames_screen_click(
         return;
     }
     let max_scroll = renames.len().saturating_sub(visible);
-    let scroll = (*m::scroll()).min(max_scroll);
+    let scroll = (*m::scroll().lock().unwrap()).min(max_scroll);
     let row = ((at[1] - list_top) / m::LINE_H) as usize;
     let idx = scroll + row;
     if idx >= renames.len() {
@@ -39,7 +39,7 @@ fn rp_renames_screen_click(
     if right || !game.station_typing() {
         return;
     }
-    *m::selected() = Some(idx);
+    *m::selected().lock().unwrap() = Some(idx);
     let r = &renames[idx];
 
     // Horizon's station editor exposes the same select-all + text insertion
