@@ -58,6 +58,24 @@ jobs:
             rustfmt --edition 2024 --emit stdout "$file" >/dev/null
           done
 
+      - name: Verify native mixin targets against pinned Horizon
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, tomllib
+          manifest = tomllib.loads(pathlib.Path("rp_renames/horizon-mod.toml").read_text())
+          hooks = pathlib.Path("horizon/crates/horizon-client/src/game/native_hooks")
+          sources = list(hooks.rglob("*.rs"))
+          for mixin in manifest.get("native", {}).get("mixin", []):
+              target = mixin["target"].rsplit("::", 1)[-1]
+              if not any(re.search(r"\\bfn\\s+" + re.escape(target) + r"\\s*\\(", p.read_text()) for p in sources):
+                  raise SystemExit(f"Unknown native mixin target in pinned Horizon: {target}")
+              helper = pathlib.Path("rp_renames") / mixin["helper"]
+              if not helper.is_file():
+                  raise SystemExit(f"Missing mixin helper: {helper}")
+              print(f"Verified {target} -> {helper}")
+          PY
+
       - name: Compile the injected Horizon module
         working-directory: horizon
         run: cargo check --locked -p horizon-game --bin horizon-client --no-default-features
