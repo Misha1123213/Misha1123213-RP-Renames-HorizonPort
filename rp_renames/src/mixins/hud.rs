@@ -2,7 +2,7 @@
 // menus too, in the same GUI pixel space the screen reports).
 fn rp_renames_hud(
     game: &crate::game::Game<'_>,
-    batch: &mut horizon_client::mod_api::HudBatch,
+    batch: &mut horizon_client::hud::HudBatch,
 ) {
     use std::sync::atomic::Ordering;
     use crate::game::rp_renames as m;
