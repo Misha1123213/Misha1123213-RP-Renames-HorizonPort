@@ -1,7 +1,8 @@
-// Wheel over the panel scrolls the list and swallows the event.
+// Wheel over the panel scrolls the list; this post-hook cannot cancel the screen event.
 fn rp_renames_scroll(
     screen: &ScreenView<'_>,
     scroll: [f64; 2],
+    _modifiers: u32,
 ) {
     use crate::game::rp_renames as m;
     if screen.menu != Some("minecraft:anvil") {
