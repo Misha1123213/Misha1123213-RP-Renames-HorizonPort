@@ -84,16 +84,23 @@ jobs:
           python3 - <<'PY'
           import pathlib, re, tomllib
           manifest = tomllib.loads(pathlib.Path("rp_renames/horizon-mod.toml").read_text())
-          hooks = pathlib.Path("horizon/crates/horizon-client/src/game/native_hooks")
-          sources = list(hooks.rglob("*.rs"))
+          game = pathlib.Path("horizon/crates/horizon-client/src/game")
           for mixin in manifest.get("native", {}).get("mixin", []):
-              target = mixin["target"].rsplit("::", 1)[-1]
-              if not any(re.search(r"\bfn\s+" + re.escape(target) + r"\s*\(", p.read_text()) for p in sources):
-                  raise SystemExit(f"Unknown native mixin target in pinned Horizon: {target}")
+              parts = mixin["target"].split("::")
+              if parts[:2] != ["horizon_client", "game"] or len(parts) < 5:
+                  raise SystemExit(f"Invalid target module path: {mixin['target']}")
+              target = parts[-1]
+              module_parts = parts[2:-2]
+              source = game.joinpath(*module_parts).with_suffix(".rs")
+              if not source.is_file() or not re.search(r"\bfn\s+" + re.escape(target) + r"\s*\(", source.read_text()):
+                  raise SystemExit(f"Target {target} not found in expected module source: {source}")
               helper = pathlib.Path("rp_renames") / mixin["helper"]
               if not helper.is_file():
                   raise SystemExit(f"Missing mixin helper: {helper}")
-              print(f"Verified {target} -> {helper}")
+              helper_text = helper.read_text()
+              if len(re.findall(r"\bfn\s+[A-Za-z_][A-Za-z0-9_]*\s*\(", helper_text)) != 1:
+                  raise SystemExit(f"Mixin helper must contain exactly one function: {helper}")
+              print(f"Verified {mixin['target']} -> {helper}")
           PY
 
       - name: Compile the injected Horizon module and helpers
