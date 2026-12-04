@@ -131,13 +131,13 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
-          game = Path("horizon/crates/horizon-client/src/game")
+          import os, re
+          game = Path("horizon/crates/horizon-client/src/game").resolve()
           game_rs = game.parent / "game.rs"
           source = game_rs.read_text()
           generated = 'include!(concat!(env!("OUT_DIR"), "/game_modules.rs"));'
           outputs = sorted(
-              Path("$RUNNER_TEMP/horizon-target/debug/build").glob("horizon-client-*/out/game_modules.rs"),
+              (Path(os.environ["RUNNER_TEMP"]) / "horizon-target/debug/build").glob("horizon-client-*/out/game_modules.rs"),
               key=lambda p: p.stat().st_mtime,
           )
           if not outputs or generated not in source:
