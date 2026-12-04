@@ -112,6 +112,17 @@ jobs:
               print(f"Verified {mixin['target']} -> {helper}")
           PY
 
+      - name: Compile the injected Horizon module and helpers
+        working-directory: horizon
+        run: cargo check --locked -p horizon-client --lib --no-default-features --target-dir "$RUNNER_TEMP/horizon-target"
+
+      - name: Restore pristine Horizon source before applying the real mixins
+        shell: bash
+        run: |
+          git -C horizon checkout -- crates/horizon-client/src/game.rs
+          rm -f horizon/crates/horizon-client/src/game/rp_renames.rs
+          rm -rf horizon/crates/horizon-client/src/game/rp_renames_check_area
+
       - name: Validate the real mixin plan with the pinned Horizon tool
         shell: bash
         run: |
@@ -170,9 +181,6 @@ jobs:
           "$RUNNER_TEMP/horizon-mixins-target/debug/horizon-mixins" plan \
             --workspace horizon --mods "$mods_dir" --out "$RUNNER_TEMP/rp-renames-plan.json"
 
-      - name: Compile the injected Horizon module and helpers
-        working-directory: horizon
-        run: cargo check --locked -p horizon-client --lib --no-default-features --target-dir "$RUNNER_TEMP/horizon-target"
 
       - name: Compile and test the actual staged mixin integration
         shell: bash
