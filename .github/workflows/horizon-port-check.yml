@@ -65,7 +65,7 @@ jobs:
           }
           EOF
           if ! grep -q '^mod rp_renames;$' "$game_dir.rs"; then
-            printf '\\nmod rp_renames;\\n' >> "$game_dir.rs"
+            printf '\nmod rp_renames;\n' >> "$game_dir.rs"
           fi
 
       - name: Parse all injected Rust modules
