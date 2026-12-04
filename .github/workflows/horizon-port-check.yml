@@ -237,6 +237,8 @@ jobs:
           name = "rp_renames"
           source = "src/runtime.rs"
           EOF
+          # The pinned Horizon checkout contains a documentation symlink; the staging tool rejects symlinks.
+          rm -f horizon/CLAUDE.md
           cargo build --locked --manifest-path horizon-mixins/Cargo.toml -p horizon-mixins-cli --target-dir "$RUNNER_TEMP/horizon-mixins-target"
           "$RUNNER_TEMP/horizon-mixins-target/debug/horizon-mixins" plan \
             --workspace horizon --mods "$mods_dir" --out "$RUNNER_TEMP/rp-renames-plan.json"
