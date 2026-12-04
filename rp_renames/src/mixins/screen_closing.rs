@@ -1,12 +1,10 @@
 fn rp_renames_screen_closing(screen: &ScreenView<'_>) {
-    use std::sync::atomic::Ordering;
-    use crate::game::rp_renames as m;
     if screen.menu == Some("minecraft:anvil") {
-        m::reset_scan();
-        m::ANVIL_OPEN.store(false, Ordering::Relaxed);
-        *m::rect().lock().unwrap() = None;
-        *m::panel().lock().unwrap() = None;
-        *m::selected().lock().unwrap() = None;
-        *m::scroll().lock().unwrap() = 0;
+        crate::game::rp_renames::reset_scan();
+        crate::game::rp_renames::ANVIL_OPEN.store(false, std::sync::atomic::Ordering::Relaxed);
+        *crate::game::rp_renames::rect().lock().unwrap() = None;
+        *crate::game::rp_renames::panel().lock().unwrap() = None;
+        *crate::game::rp_renames::selected().lock().unwrap() = None;
+        *crate::game::rp_renames::scroll().lock().unwrap() = 0;
     }
 }
