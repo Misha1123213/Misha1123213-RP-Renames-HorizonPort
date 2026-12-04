@@ -60,7 +60,7 @@ jobs:
 
       - name: Compile the injected Horizon module
         working-directory: horizon
-        run: cargo check --locked -p horizon-client --bin horizon-client --no-default-features
+        run: cargo check --locked -p horizon-game --bin horizon-client --no-default-features
 
       - name: Run RP Renames parser and matching tests
         working-directory: horizon
