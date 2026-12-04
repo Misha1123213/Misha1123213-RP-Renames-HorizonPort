@@ -34,13 +34,12 @@ bindings = [{ name = "screen", ty = "&ScreenView<'_>", value = "screen" }]
 
 [[native.mixin]]
 id = "hud"
-target = "horizon_client::game::Game<'_>::native_render_gui_post"
+target = "horizon_client::game::Game<'_>::native_gui_render_post"
 kind = "HEAD"
 helper = "src/mixins/hud.rs"
 bindings = [
   { name = "game", ty = "&Game<'_>", value = "self" },
-  { name = "batch", ty = "&mut HudBatch", value = "draw" },
-  { name = "corners", ty = "&mut Corners", value = "corners" },
+  { name = "batch", ty = "&mut HudBatch", value = "batch" },
 ]
 
 [[native.mixin]]
