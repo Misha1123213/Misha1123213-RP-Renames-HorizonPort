@@ -40,34 +40,103 @@ jobs:
       - name: Inject the port modules into the pinned SDK tree
         shell: bash
         run: |
-          mkdir -p horizon/crates/horizon-client/src/game/rp_renames/mixins
-          cp rp_renames/src/runtime.rs horizon/crates/horizon-client/src/game/rp_renames/runtime.rs
-          cp rp_renames/src/mixins/*.rs horizon/crates/horizon-client/src/game/rp_renames/mixins/
-          cat > horizon/crates/horizon-client/src/game/rp_renames/mod.rs <<'EOF'
-          include!("runtime.rs");
-
-          // Compile the actual mixin helper bodies against this exact Horizon revision.
+          game_dir=horizon/crates/horizon-client/src/game
+          mkdir -p "$game_dir/rp_renames_mixins_check"
+          cp rp_renames/src/runtime.rs "$game_dir/rp_renames.rs"
+          cp rp_renames/src/mixins/*.rs "$game_dir/rp_renames_mixins_check/"
+          cat > "$game_dir/rp_renames_mixins_check.rs" <<'EOF'
           #[allow(dead_code)]
-          mod mixin_typecheck {
-              mod hud {
-                  include!("mixins/hud.rs");
-              }
-              mod screen_opening {
-                  use crate::game::native_hooks::ScreenView;
-                  include!("mixins/screen_opening.rs");
-              }
-              mod screen_closing {
-                  use crate::game::native_hooks::ScreenView;
-                  include!("mixins/screen_closing.rs");
-              }
-              mod screen_scroll {
-                  use crate::game::native_hooks::ScreenView;
-                  include!("mixins/screen_scroll.rs");
-              }
+          mod hud {
+              include!("rp_renames_mixins_check/hud.rs");
+          }
+          mod screen_opening {
+              use crate::game::native_hooks::ScreenView;
+              include!("rp_renames_mixins_check/screen_opening.rs");
+          }
+          mod screen_closing {
+              use crate::game::native_hooks::ScreenView;
+              include!("rp_renames_mixins_check/screen_closing.rs");
+          }
+          mod screen_scroll {
+              use crate::game::native_hooks::ScreenView;
+              include!("rp_renames_mixins_check/screen_scroll.rs");
           }
           EOF
-          if ! grep -q '^mod rp_renames;$' horizon/crates/horizon-client/src/game.rs; then
-            printf '\nmod rp_renames;\n' >> horizon/crates/horizon-client/src/game.rs
+          if ! grep -q '^mod rp_renames;
+
+      - name: Parse all injected Rust modules
+        shell: bash
+        run: |
+          for file in rp_renames/src/runtime.rs rp_renames/src/mixins/*.rs; do
+            echo "Parsing $file"
+            rustfmt --edition 2024 --emit stdout "$file" >/dev/null
+          done
+
+      - name: Verify native mixin targets against pinned Horizon
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, tomllib
+          manifest = tomllib.loads(pathlib.Path("rp_renames/horizon-mod.toml").read_text())
+          hooks = pathlib.Path("horizon/crates/horizon-client/src/game/native_hooks")
+          sources = list(hooks.rglob("*.rs"))
+          for mixin in manifest.get("native", {}).get("mixin", []):
+              target = mixin["target"].rsplit("::", 1)[-1]
+              if not any(re.search(r"\bfn\s+" + re.escape(target) + r"\s*\(", p.read_text()) for p in sources):
+                  raise SystemExit(f"Unknown native mixin target in pinned Horizon: {target}")
+              helper = pathlib.Path("rp_renames") / mixin["helper"]
+              if not helper.is_file():
+                  raise SystemExit(f"Missing mixin helper: {helper}")
+              print(f"Verified {target} -> {helper}")
+          PY
+
+      - name: Compile the injected Horizon module
+        working-directory: horizon
+        run: cargo check --locked -p horizon-game --bin horizon-client --no-default-features
+
+      - name: Run RP Renames parser and matching tests
+        working-directory: horizon
+        run: cargo test --locked -p horizon-client --lib --no-default-features game::rp_renames::tests -- --nocapture
+ "$game_dir.rs"; then
+            printf '\nmod rp_renames;\n' >> "$game_dir.rs"
+          fi
+          if ! grep -q '^mod rp_renames_mixins_check;
+
+      - name: Parse all injected Rust modules
+        shell: bash
+        run: |
+          for file in rp_renames/src/runtime.rs rp_renames/src/mixins/*.rs; do
+            echo "Parsing $file"
+            rustfmt --edition 2024 --emit stdout "$file" >/dev/null
+          done
+
+      - name: Verify native mixin targets against pinned Horizon
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, tomllib
+          manifest = tomllib.loads(pathlib.Path("rp_renames/horizon-mod.toml").read_text())
+          hooks = pathlib.Path("horizon/crates/horizon-client/src/game/native_hooks")
+          sources = list(hooks.rglob("*.rs"))
+          for mixin in manifest.get("native", {}).get("mixin", []):
+              target = mixin["target"].rsplit("::", 1)[-1]
+              if not any(re.search(r"\bfn\s+" + re.escape(target) + r"\s*\(", p.read_text()) for p in sources):
+                  raise SystemExit(f"Unknown native mixin target in pinned Horizon: {target}")
+              helper = pathlib.Path("rp_renames") / mixin["helper"]
+              if not helper.is_file():
+                  raise SystemExit(f"Missing mixin helper: {helper}")
+              print(f"Verified {target} -> {helper}")
+          PY
+
+      - name: Compile the injected Horizon module
+        working-directory: horizon
+        run: cargo check --locked -p horizon-game --bin horizon-client --no-default-features
+
+      - name: Run RP Renames parser and matching tests
+        working-directory: horizon
+        run: cargo test --locked -p horizon-client --lib --no-default-features game::rp_renames::tests -- --nocapture
+ "$game_dir.rs"; then
+            printf 'mod rp_renames_mixins_check;\n' >> "$game_dir.rs"
           fi
 
       - name: Parse all injected Rust modules
