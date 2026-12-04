@@ -3,7 +3,6 @@
 fn rp_renames_hud(
     game: &crate::game::Game<'_>,
     batch: &mut horizon_client::mod_api::HudBatch,
-    corners: &mut horizon_client::mod_api::Corners,
 ) {
     use std::sync::atomic::Ordering;
     use crate::game::rp_renames as m;
@@ -15,10 +14,7 @@ fn rp_renames_hud(
     let Some(anvil) = *m::rect().lock().unwrap() else {
         return;
     };
-    let screen_w = corners
-        .place(horizon_client::extras::Corner::TopRight, 0.0, 0.0)
-        .0
-        + 8.0;
+    let screen_w = batch.width;
     let panel = m::panel_rect(anvil, screen_w);
     *m::panel().lock().unwrap() = Some(panel);
 
