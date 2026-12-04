@@ -40,11 +40,31 @@ jobs:
       - name: Inject the port modules into the pinned SDK tree
         shell: bash
         run: |
-          mkdir -p horizon/crates/horizon-client/src/game/rp_renames
+          mkdir -p horizon/crates/horizon-client/src/game/rp_renames/mixins
           cp rp_renames/src/runtime.rs horizon/crates/horizon-client/src/game/rp_renames/runtime.rs
+          cp rp_renames/src/mixins/*.rs horizon/crates/horizon-client/src/game/rp_renames/mixins/
           cat > horizon/crates/horizon-client/src/game/rp_renames/mod.rs <<'EOF'
           include!("runtime.rs");
-          
+
+          // Compile the actual mixin helper bodies against this exact Horizon revision.
+          #[allow(dead_code)]
+          mod mixin_typecheck {
+              mod hud {
+                  include!("mixins/hud.rs");
+              }
+              mod screen_opening {
+                  use crate::game::native_hooks::ScreenView;
+                  include!("mixins/screen_opening.rs");
+              }
+              mod screen_closing {
+                  use crate::game::native_hooks::ScreenView;
+                  include!("mixins/screen_closing.rs");
+              }
+              mod screen_scroll {
+                  use crate::game::native_hooks::ScreenView;
+                  include!("mixins/screen_scroll.rs");
+              }
+          }
           EOF
           if ! grep -q '^mod rp_renames;$' horizon/crates/horizon-client/src/game.rs; then
             printf '\nmod rp_renames;\n' >> horizon/crates/horizon-client/src/game.rs
