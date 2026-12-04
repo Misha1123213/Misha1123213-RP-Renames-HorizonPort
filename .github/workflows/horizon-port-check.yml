@@ -50,11 +50,11 @@ jobs:
           game_dir="horizon/crates/horizon-client/src/game"
           check_dir="$game_dir/rp_renames_check_area"
           runtime_dir="$game_dir/rp_renames_runtime_area"
-          mkdir -p "$check_dir" "$runtime_dir"
+          mkdir -p "$check_dir/helpers" "$runtime_dir"
           touch "$check_dir/.game-area" "$runtime_dir/.game-area"
           cp rp_renames/src/runtime.rs "$runtime_dir/rp_renames.rs"
-          cp rp_renames/src/mixins/*.rs "$check_dir/"
-          cat > "$check_dir/rp_renames_mixins_check.rs" <<'EOF'
+          cp rp_renames/src/mixins/*.rs "$check_dir/helpers/"
+          cat > "$check_dir/helpers/mod.rs" <<'EOF'
           #![allow(dead_code)]
           mod hud {
               use crate::game::Game;
