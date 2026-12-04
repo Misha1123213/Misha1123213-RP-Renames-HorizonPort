@@ -98,6 +98,8 @@ jobs:
               if not helper.is_file():
                   raise SystemExit(f"Missing mixin helper: {helper}")
               helper_text = helper.read_text()
+              if re.search(r"^\s*use\s", helper_text, re.M):
+                  raise SystemExit(f"Mixin helper must not contain use items: {helper}")
               if len(re.findall(r"\bfn\s+[A-Za-z_][A-Za-z0-9_]*\s*\(", helper_text)) != 1:
                   raise SystemExit(f"Mixin helper must contain exactly one function: {helper}")
               print(f"Verified {mixin['target']} -> {helper}")
