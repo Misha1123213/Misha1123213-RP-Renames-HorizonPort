@@ -8,4 +8,3 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-horizon-mod-api = { version = "0.2" }
