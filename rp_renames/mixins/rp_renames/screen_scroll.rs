@@ -4,11 +4,11 @@ fn rp_renames_scroll(
     scroll: [f64; 2],
     canceled: &mut bool,
 ) {
-    let m = crate::game::rp_renames;
+    use crate::game::rp_renames as m;
     if screen.menu != Some("minecraft:anvil") {
         return;
     }
-    let Some(panel) = *m::panel() else {
+    let Some(panel) = *m::panel().lock().unwrap() else {
         return;
     };
     if !m::inside(panel, screen.mouse) {
