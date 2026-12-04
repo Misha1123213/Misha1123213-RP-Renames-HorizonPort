@@ -17,7 +17,7 @@ fn rp_renames_hud(
     *crate::game::rp_renames::panel().lock().unwrap() = Some(panel);
 
     // Panel background and border.
-    game.native_fill(batch, panel, 0xE0_11_14_1B);
+    game.native_fill(batch, panel, 0xFF_11_14_1B);
     let b = 0xFF_3A_43_56;
     game.native_fill(batch, [panel[0], panel[1], panel[2], 1.0], b);
     game.native_fill(batch, [panel[0], panel[1] + panel[3] - 1.0, panel[2], 1.0], b);
