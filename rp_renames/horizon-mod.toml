@@ -5,6 +5,7 @@ description = "Shows resource-pack CIT and entity renames beside the anvil."
 authors = ["Misha1123213"]
 api = "0.2"
 side = "client"
+capabilities = ["registries"]
 
 [native]
 game = "26.3"
