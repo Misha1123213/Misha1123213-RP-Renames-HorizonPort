@@ -59,6 +59,7 @@ target = "horizon_client::game::native_hooks::screen_input_post::Game<'_>::nativ
 kind = "HEAD"
 helper = "src/mixins/screen_click.rs"
 bindings = [
+  { name = "game", ty = "&Game<'_>", value = "self" },
   { name = "screen", ty = "&ScreenView<'_>", value = "screen" },
   { name = "button", ty = "i32", value = "button" },
   { name = "modifiers", ty = "u32", value = "modifiers" },

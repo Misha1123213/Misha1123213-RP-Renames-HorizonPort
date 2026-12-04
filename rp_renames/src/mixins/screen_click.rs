@@ -2,6 +2,7 @@
 // Clicking a row selects it; the selected rename is then injected into the
 // anvil's rename box through the native_anvil_update hook.
 fn rp_renames_screen_click(
+    game: &Game<'_>,
     screen: &ScreenView<'_>,
     button: i32,
     modifiers: u32,
@@ -54,4 +55,6 @@ fn rp_renames_screen_click(
     *crate::game::rp_renames::selected().lock().unwrap() = Some(clicked);
     let name = renames[clicked].name.clone();
     *crate::game::rp_renames::pending_rename().lock().unwrap() = Some(name);
+
+    let _ = game;
 }
