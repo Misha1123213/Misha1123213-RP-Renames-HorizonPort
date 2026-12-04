@@ -122,6 +122,29 @@ jobs:
           rm -rf horizon/crates/horizon-client/src/game/rp_renames_check_area
           rm -rf horizon/crates/horizon-client/src/game/rp_renames_runtime_area
 
+      - name: Expand generated native-hook modules for source-level mixin indexing
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          hooks = Path("horizon/crates/horizon-client/src/game/native_hooks")
+          mod = hooks / "mod.rs"
+          source = mod.read_text()
+          generated = 'include!(concat!(env!("OUT_DIR"), "/native_hook_modules.rs"));'
+          shared = 'include!("shared.rs");'
+          files = sorted(
+              p.stem for p in hooks.glob("*.rs")
+              if p.name not in {"mod.rs", "fire.rs", "shared.rs"}
+          )
+          declarations = "\\n".join(f"mod {name};" for name in files)
+          if generated not in source or shared not in source:
+              raise SystemExit("Expected generated native-hook includes were not found")
+          source = source.replace(generated, declarations)
+          source = source.replace(shared, (hooks / "shared.rs").read_text())
+          mod.write_text(source)
+          print(f"Expanded {len(files)} native-hook modules for mixin indexing")
+          PY
+
       - name: Validate the real mixin plan with the pinned Horizon tool
         shell: bash
         run: |
