@@ -50,5 +50,5 @@ helper = "src/mixins/screen_scroll.rs"
 bindings = [
   { name = "screen", ty = "&ScreenView<'_>", value = "screen" },
   { name = "scroll", ty = "[f64; 2]", value = "scroll" },
-  { name = "modifiers", ty = "u32", value = "modifiers" },
+  { name = "_modifiers", ty = "u32", value = "modifiers" },
 ]
