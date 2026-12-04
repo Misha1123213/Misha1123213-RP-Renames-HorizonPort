@@ -73,6 +73,10 @@ jobs:
               use crate::game::native_hooks::ScreenView;
               include!("screen_scroll.rs");
           }
+          mod screen_mouse_button_pressed {
+              use crate::game::native_hooks::ScreenView;
+              include!("screen_mouse_button_pressed.rs");
+          }
           EOF
 
       - name: Parse all injected Rust modules
@@ -203,6 +207,17 @@ jobs:
           bindings = [
             { name = "game", ty = "&Game<'_>", value = "self" },
             { name = "batch", ty = "&mut HudBatch", value = "batch" },
+          ]
+
+          [[injection]]
+          id = "screen_mouse_button_pressed"
+          target = "horizon_client::game::native_hooks::screen_input_post::Game<'_>::native_screen_mouse_button_pressed_post"
+          kind = "HEAD"
+          helper = "src/mixins/screen_mouse_button_pressed.rs"
+          bindings = [
+            { name = "screen", ty = "&ScreenView<'_>", value = "screen" },
+            { name = "button", ty = "i32", value = "button" },
+            { name = "_modifiers", ty = "u32", value = "modifiers" },
           ]
 
           [[injection]]
