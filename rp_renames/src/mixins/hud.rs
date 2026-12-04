@@ -24,7 +24,7 @@ fn rp_renames_hud(
     game.native_fill(batch, [panel[0], panel[1], 1.0, panel[3]], b);
     game.native_fill(batch, [panel[0] + panel[2] - 1.0, panel[1], 1.0, panel[3]], b);
 
-    let renames = crate::game::rp_renames::current_renames(game);
+    let renames = crate::game::rp_renames::current_renames();
     game.native_text(
         batch,
         &format!("Renames ({})", renames.len()),

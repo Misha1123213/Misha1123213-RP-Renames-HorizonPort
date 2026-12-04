@@ -274,13 +274,8 @@ fn matches_number_list(list: &str, value: u32) -> bool {
 }
 
 /// Current list for the anvil input stack, using Horizon's synced menu view.
-pub fn current_renames(game: &crate::game::Game<'_>) -> Vec<Rename> {
-    let all = store().lock().unwrap().clone();
-    // Horizon 26.3 does not expose a native_menu_stacks accessor.
-    // Until the anvil input is available through a supported hook, show the
-    // complete parsed rename list rather than silently hiding every entry.
-    let _ = game;
-    all
+pub fn current_renames() -> Vec<Rename> {
+    store().lock().unwrap().clone()
 }
 
 /// Java Properties.load(InputStream) decodes raw bytes as ISO-8859-1 before
