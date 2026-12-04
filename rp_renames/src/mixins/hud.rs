@@ -4,19 +4,17 @@ fn rp_renames_hud(
     game: &crate::game::Game<'_>,
     batch: &mut horizon_client::hud::HudBatch,
 ) {
-    use std::sync::atomic::Ordering;
-    use crate::game::rp_renames as m;
 
-    if !game.native_on(m::ID) || !m::ANVIL_OPEN.load(Ordering::Relaxed) {
+    if !game.native_on(crate::game::rp_renames::ID) || !crate::game::rp_renames::ANVIL_OPEN.load(std::sync::atomic::Ordering::Relaxed) {
         return;
     }
 
-    let Some(anvil) = *m::rect().lock().unwrap() else {
+    let Some(anvil) = *crate::game::rp_renames::rect().lock().unwrap() else {
         return;
     };
     let screen_w = batch.width;
-    let panel = m::panel_rect(anvil, screen_w);
-    *m::panel().lock().unwrap() = Some(panel);
+    let panel = crate::game::rp_renames::panel_rect(anvil, screen_w);
+    *crate::game::rp_renames::panel().lock().unwrap() = Some(panel);
 
     // Panel background and border.
     game.native_fill(batch, panel, 0xE0_11_14_1B);
@@ -26,7 +24,7 @@ fn rp_renames_hud(
     game.native_fill(batch, [panel[0], panel[1], 1.0, panel[3]], b);
     game.native_fill(batch, [panel[0] + panel[2] - 1.0, panel[1], 1.0, panel[3]], b);
 
-    let renames = m::current_renames(game);
+    let renames = crate::game::rp_renames::current_renames(game);
     game.native_text(
         batch,
         &format!("Renames ({})", renames.len()),
@@ -37,10 +35,10 @@ fn rp_renames_hud(
 
     // Selected CIT entries get an enlarged resolved item icon. Selected
     // CEM/ETF entity entries are routed to Horizon's mob renderer.
-    let selected = *m::selected().lock().unwrap();
+    let selected = *crate::game::rp_renames::selected().lock().unwrap();
     if let Some(rename) = selected.and_then(|index| renames.get(index)) {
         if let Some(entity) = rename.entity.as_deref() {
-            m::draw_cem_mob_preview(
+            crate::game::rp_renames::draw_cem_mob_preview(
                 game,
                 batch,
                 entity,
@@ -88,16 +86,16 @@ fn rp_renames_hud(
         return;
     }
 
-    let list_top = panel[1] + m::LIST_TOP_OFFSET;
-    let visible = ((panel[3] - m::LIST_TOP_OFFSET - 10.0) / m::LINE_H).max(1.0) as usize;
+    let list_top = panel[1] + crate::game::rp_renames::LIST_TOP_OFFSET;
+    let visible = ((panel[3] - crate::game::rp_renames::LIST_TOP_OFFSET - 10.0) / crate::game::rp_renames::LINE_H).max(1.0) as usize;
     let max_scroll = renames.len().saturating_sub(visible);
-    let scroll = (*m::scroll().lock().unwrap()).min(max_scroll);
-    let sel = *m::selected().lock().unwrap();
+    let scroll = (*crate::game::rp_renames::scroll().lock().unwrap()).min(max_scroll);
+    let sel = *crate::game::rp_renames::selected().lock().unwrap();
 
     for (i, r) in renames.iter().enumerate().skip(scroll).take(visible) {
-        let y = list_top + (i - scroll) as f32 * m::LINE_H;
+        let y = list_top + (i - scroll) as f32 * crate::game::rp_renames::LINE_H;
         if Some(i) == sel {
-            game.native_fill(batch, [panel[0] + 2.0, y - 1.0, panel[2] - 4.0, m::LINE_H], 0x40_FF_FF_FF);
+            game.native_fill(batch, [panel[0] + 2.0, y - 1.0, panel[2] - 4.0, crate::game::rp_renames::LINE_H], 0x40_FF_FF_FF);
         }
 
         // Draw the real resolved Minecraft item model, not a placeholder glyph.
