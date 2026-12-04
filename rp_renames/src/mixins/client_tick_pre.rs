@@ -20,9 +20,7 @@ fn rp_renames_client_tick_pre(game: &mut Game<'_>) {
     // Horizon's anvil edit box has a 50-character limit. Use its own text
     // path so the result slot and remote rename packet are refreshed normally.
     let name: String = rename.name.chars().take(50).collect();
-    for _ in 0..50 {
-        game.station_text(None, true);
-    }
+    game.station_text(None, true);
     if !name.is_empty() {
         game.station_text(Some(&name), false);
     }

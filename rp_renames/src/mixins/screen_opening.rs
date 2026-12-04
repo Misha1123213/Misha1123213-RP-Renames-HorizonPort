@@ -17,8 +17,4 @@ fn rp_renames_screen_opening(screen: &ScreenView<'_>) {
     *crate::game::rp_renames::panel().lock().unwrap() = None;
     *crate::game::rp_renames::scroll().lock().unwrap() = 0;
     *crate::game::rp_renames::selected().lock().unwrap() = None;
-
-    if let Ok(config_dir) = crate::game::Game::native_config_dir() {
-        crate::game::rp_renames::scan(&config_dir);
-    }
 }
