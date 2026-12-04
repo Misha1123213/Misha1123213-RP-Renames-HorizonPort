@@ -49,9 +49,10 @@ jobs:
         run: |
           game_dir="horizon/crates/horizon-client/src/game"
           check_dir="$game_dir/rp_renames_check_area"
-          mkdir -p "$check_dir"
-          touch "$check_dir/.game-area"
-          cp rp_renames/src/runtime.rs "$game_dir/rp_renames.rs"
+          runtime_dir="$game_dir/rp_renames_runtime_area"
+          mkdir -p "$check_dir" "$runtime_dir"
+          touch "$check_dir/.game-area" "$runtime_dir/.game-area"
+          cp rp_renames/src/runtime.rs "$runtime_dir/rp_renames.rs"
           cp rp_renames/src/mixins/*.rs "$check_dir/"
           cat > "$check_dir/rp_renames_mixins_check.rs" <<'EOF'
           #![allow(dead_code)]
@@ -73,9 +74,6 @@ jobs:
               include!("screen_scroll.rs");
           }
           EOF
-          if ! grep -q '^mod rp_renames;$' "$game_dir.rs"; then
-            printf '\nmod rp_renames;\n' >> "$game_dir.rs"
-          fi
 
       - name: Parse all injected Rust modules
         shell: bash
@@ -122,6 +120,7 @@ jobs:
           git -C horizon checkout -- crates/horizon-client/src/game.rs
           rm -f horizon/crates/horizon-client/src/game/rp_renames.rs
           rm -rf horizon/crates/horizon-client/src/game/rp_renames_check_area
+          rm -rf horizon/crates/horizon-client/src/game/rp_renames_runtime_area
 
       - name: Validate the real mixin plan with the pinned Horizon tool
         shell: bash
