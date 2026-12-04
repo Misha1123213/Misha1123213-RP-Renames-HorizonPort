@@ -149,7 +149,7 @@ jobs:
           module_list = outputs[-1].read_text()
           def relative_path(match):
               path = Path(match.group(1))
-              return f'#[path = "{path.relative_to(game).as_posix()}"]'
+              return f'#[path = "game/{path.relative_to(game).as_posix()}"]'
           module_list = re.sub(r'#\[path = "([^"]+)"\]', relative_path, module_list)
           source = source.replace(generated, module_list)
           game_rs.write_text(source)
