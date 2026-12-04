@@ -5,7 +5,7 @@ fn rp_renames_hud(
     batch: &mut HudBatch,
 ) {
 
-    if !game.native_on(crate::game::rp_renames::ID) || !crate::game::rp_renames::ANVIL_OPEN.load(std::sync::atomic::Ordering::Relaxed) {
+    if !crate::game::rp_renames::ANVIL_OPEN.load(std::sync::atomic::Ordering::Relaxed) {
         return;
     }
 
