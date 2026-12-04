@@ -8,6 +8,7 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }
+horizon-mod-api = { path = "../horizon/crates/horizon-mod-api" }
+horizon-client = { path = "../horizon/crates/horizon-client" }
 
 [workspace]

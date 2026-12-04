@@ -52,3 +52,28 @@ bindings = [
   { name = "scroll", ty = "[f64; 2]", value = "scroll" },
   { name = "_modifiers", ty = "u32", value = "modifiers" },
 ]
+
+[[native.mixin]]
+id = "screen_click"
+target = "horizon_client::game::native_hooks::screen_input_post::Game<'_>::native_screen_mouse_button_pressed_post"
+kind = "HEAD"
+helper = "src/mixins/screen_click.rs"
+bindings = [
+  { name = "game", ty = "&Game<'_>", value = "self" },
+  { name = "screen", ty = "&ScreenView<'_>", value = "screen" },
+  { name = "button", ty = "i32", value = "button" },
+  { name = "modifiers", ty = "u32", value = "modifiers" },
+]
+
+[[native.mixin]]
+id = "anvil_update"
+target = "horizon_client::game::native_hooks::anvil_update::Game<'_>::native_anvil_update"
+kind = "HEAD"
+helper = "src/mixins/anvil_update.rs"
+bindings = [
+  { name = "_player", ty = "u128", value = "player" },
+  { name = "_player_entity_id", ty = "i32", value = "player_entity_id" },
+  { name = "_pos", ty = "[i32; 3]", value = "pos" },
+  { name = "update", ty = "&mut mod_api::item::menu::AnvilUpdate", value = "update" },
+  { name = "_cancel", ty = "&mut bool", value = "cancel" },
+]

@@ -50,6 +50,11 @@ fn last_input() -> &'static Mutex<Option<(String, u32, u32)>> {
     LAST_INPUT.get_or_init(|| Mutex::new(None))
 }
 
+static PENDING_RENAME: OnceLock<Mutex<Option<String>>> = OnceLock::new();
+pub fn pending_rename() -> &'static Mutex<Option<String>> {
+    PENDING_RENAME.get_or_init(|| Mutex::new(None))
+}
+
 pub static ANVIL_OPEN: AtomicBool = AtomicBool::new(false);
 pub static PANEL_MOUSE_DOWN: AtomicBool = AtomicBool::new(false);
 static SCANNED: AtomicBool = AtomicBool::new(false);
@@ -57,6 +62,7 @@ static SCANNED: AtomicBool = AtomicBool::new(false);
 pub fn reset_scan() {
     SCANNED.store(false, Ordering::Relaxed);
     PANEL_MOUSE_DOWN.store(false, Ordering::Relaxed);
+    *PENDING_RENAME.lock().unwrap() = None;
 }
 
 // --- the rename data -----------------------------------------------------------
