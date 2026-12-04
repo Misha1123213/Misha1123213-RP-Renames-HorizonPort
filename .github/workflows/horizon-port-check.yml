@@ -122,27 +122,50 @@ jobs:
           rm -rf horizon/crates/horizon-client/src/game/rp_renames_check_area
           rm -rf horizon/crates/horizon-client/src/game/rp_renames_runtime_area
 
-      - name: Expand generated native-hook modules for source-level mixin indexing
+      - name: Regenerate the pristine Horizon game module list
+        working-directory: horizon
+        run: cargo check --locked -p horizon-client --lib --no-default-features --target-dir "$RUNNER_TEMP/horizon-target"
+
+      - name: Expand generated game and native-hook modules for mixin indexing
         shell: bash
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          hooks = Path("horizon/crates/horizon-client/src/game/native_hooks")
+          import re
+          game = Path("horizon/crates/horizon-client/src/game")
+          game_rs = game.parent / "game.rs"
+          source = game_rs.read_text()
+          generated = 'include!(concat!(env!("OUT_DIR"), "/game_modules.rs"));'
+          outputs = sorted(
+              Path("$RUNNER_TEMP/horizon-target/debug/build").glob("horizon-client-*/out/game_modules.rs"),
+              key=lambda p: p.stat().st_mtime,
+          )
+          if not outputs or generated not in source:
+              raise SystemExit("Could not locate generated Horizon game_modules.rs")
+          module_list = outputs[-1].read_text()
+          def relative_path(match):
+              path = Path(match.group(1))
+              return f'#[path = "{path.relative_to(game).as_posix()}"]'
+          module_list = re.sub(r'#\\[path = "([^"]+)"\\]', relative_path, module_list)
+          source = source.replace(generated, module_list)
+          game_rs.write_text(source)
+
+          hooks = game / "native_hooks"
           mod = hooks / "mod.rs"
           source = mod.read_text()
-          generated = 'include!(concat!(env!("OUT_DIR"), "/native_hook_modules.rs"));'
+          generated_hooks = 'include!(concat!(env!("OUT_DIR"), "/native_hook_modules.rs"));'
           shared = 'include!("shared.rs");'
           files = sorted(
               p.stem for p in hooks.glob("*.rs")
               if p.name not in {"mod.rs", "fire.rs", "shared.rs"}
           )
-          declarations = "\n".join(f"mod {name};" for name in files)
-          if generated not in source or shared not in source:
+          declarations = "\\n".join(f"mod {name};" for name in files)
+          if generated_hooks not in source or shared not in source:
               raise SystemExit("Expected generated native-hook includes were not found")
-          source = source.replace(generated, declarations)
+          source = source.replace(generated_hooks, declarations)
           source = source.replace(shared, (hooks / "shared.rs").read_text())
           mod.write_text(source)
-          print(f"Expanded {len(files)} native-hook modules for mixin indexing")
+          print(f"Expanded {len(files)} native-hook modules and game module roots")
           PY
 
       - name: Validate the real mixin plan with the pinned Horizon tool
