@@ -1,8 +1,8 @@
 // The renames panel, drawn over the anvil screen (the hud hook fires over
 // menus too, in the same GUI pixel space the screen reports).
 fn rp_renames_hud(
-    game: &crate::game::Game<'_>,
-    batch: &mut horizon_client::hud::HudBatch,
+    game: &Game<'_>,
+    batch: &mut HudBatch,
 ) {
 
     if !game.native_on(crate::game::rp_renames::ID) || !crate::game::rp_renames::ANVIL_OPEN.load(std::sync::atomic::Ordering::Relaxed) {
