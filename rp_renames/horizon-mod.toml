@@ -52,3 +52,14 @@ bindings = [
   { name = "scroll", ty = "[f64; 2]", value = "scroll" },
   { name = "_modifiers", ty = "u32", value = "modifiers" },
 ]
+
+[[native.mixin]]
+id = "screen_mouse_button_pressed"
+target = "horizon_client::game::native_hooks::screen_input_post::Game<'_>::native_screen_mouse_button_pressed_post"
+kind = "HEAD"
+helper = "src/mixins/screen_mouse_button_pressed.rs"
+bindings = [
+  { name = "screen", ty = "&ScreenView<'_>", value = "screen" },
+  { name = "button", ty = "i32", value = "button" },
+  { name = "_modifiers", ty = "u32", value = "modifiers" },
+]
