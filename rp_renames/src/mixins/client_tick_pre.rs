@@ -1,7 +1,7 @@
 // Apply a clicked CIT preset through Horizon's mutable workstation input path.
 fn rp_renames_client_tick_pre(game: &mut Game<'_>) {
-    if !crate::game::rp_renames::ANVIL_OPEN.load(std::sync::atomic::Ordering::Relaxed)
-        || !crate::game::rp_renames::APPLY_PENDING.swap(false, Ordering::Relaxed)
+    if !crate::game::rp_renames::ANVIL_OPEN.load(std::sync::atomic::std::sync::atomic::Ordering::Relaxed)
+        || !crate::game::rp_renames::APPLY_PENDING.swap(false, std::sync::atomic::Ordering::Relaxed)
     {
         return;
     }
