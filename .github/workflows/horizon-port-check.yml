@@ -49,6 +49,8 @@ jobs:
           cat > "$check_dir/rp_renames_mixins_check.rs" <<'EOF'
           #![allow(dead_code)]
           mod hud {
+              use crate::game::Game;
+              use horizon_client::hud::HudBatch;
               include!("hud.rs");
           }
           mod screen_opening {
