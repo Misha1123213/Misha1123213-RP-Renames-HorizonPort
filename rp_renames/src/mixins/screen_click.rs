@@ -1,8 +1,6 @@
 // Mouse-click handling over the renames panel next to the anvil.
 // Clicking a row selects it; the selected rename is then injected into the
 // anvil's rename box through the native_anvil_update hook.
-use crate::game::native_hooks::ScreenView;
-
 fn rp_renames_screen_click(
     screen: &ScreenView<'_>,
     button: i32,
