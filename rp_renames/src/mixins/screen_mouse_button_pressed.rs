@@ -4,10 +4,8 @@ fn rp_renames_mouse_button_pressed(
     button: i32,
     _modifiers: u32,
 ) {
-    use std::sync::atomic::Ordering;
-
     if button != 0 || screen.menu != Some("minecraft:anvil")
-        || !crate::game::rp_renames::ANVIL_OPEN.load(Ordering::Relaxed)
+        || !crate::game::rp_renames::ANVIL_OPEN.load(std::sync::atomic::Ordering::Relaxed)
     {
         return;
     }
