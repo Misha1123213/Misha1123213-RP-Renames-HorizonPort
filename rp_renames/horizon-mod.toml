@@ -20,21 +20,21 @@ source = "src/runtime.rs"
 
 [[native.mixin]]
 id = "screen_opening"
-target = "horizon_client::game::Game<'_>::native_screen_opening"
+target = "horizon_client::game::native_hooks::screen_opening::Game<'_>::native_screen_opening"
 kind = "HEAD"
 helper = "src/mixins/screen_opening.rs"
 bindings = [{ name = "screen", ty = "&ScreenView<'_>", value = "new" }]
 
 [[native.mixin]]
 id = "screen_closing"
-target = "horizon_client::game::Game<'_>::native_screen_closing"
+target = "horizon_client::game::native_hooks::screen_closing::Game<'_>::native_screen_closing"
 kind = "HEAD"
 helper = "src/mixins/screen_closing.rs"
 bindings = [{ name = "screen", ty = "&ScreenView<'_>", value = "screen" }]
 
 [[native.mixin]]
 id = "hud"
-target = "horizon_client::game::Game<'_>::native_gui_render_post"
+target = "horizon_client::game::native_hooks::gui_render_post::Game<'_>::native_gui_render_post"
 kind = "HEAD"
 helper = "src/mixins/hud.rs"
 bindings = [
@@ -44,7 +44,7 @@ bindings = [
 
 [[native.mixin]]
 id = "screen_scroll"
-target = "horizon_client::game::Game<'_>::native_screen_mouse_scrolled_post"
+target = "horizon_client::game::native_hooks::screen_input_post::Game<'_>::native_screen_mouse_scrolled_post"
 kind = "HEAD"
 helper = "src/mixins/screen_scroll.rs"
 bindings = [
