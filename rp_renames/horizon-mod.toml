@@ -63,3 +63,12 @@ bindings = [
   { name = "button", ty = "i32", value = "button" },
   { name = "_modifiers", ty = "u32", value = "modifiers" },
 ]
+
+[[native.mixin]]
+id = "client_tick_pre"
+target = "horizon_client::game::native_hooks::client_tick_pre::Game<'_>::native_client_tick_pre"
+kind = "HEAD"
+helper = "src/mixins/client_tick_pre.rs"
+bindings = [
+  { name = "game", ty = "&mut Game<'_>", value = "self" },
+]
