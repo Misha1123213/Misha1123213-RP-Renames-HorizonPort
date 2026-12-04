@@ -11,11 +11,11 @@ A native Horizon port of the RP Renames resource-pack browser.
 - Retains CIT custom-name patterns, stack-size ranges, damage ranges, enchantment IDs/levels and description metadata.
 - Extracts editable `minecraft:custom_name` choices from vanilla item-model `minecraft:condition` component predicates and `minecraft:select` component cases; preview stacks receive that custom-name component so Horizon can resolve the selected custom item model.
 - Filters the anvil list against the actual first input stack reported by Horizon, including item-tag expansion, stack-size ranges, absolute/percentage damage ranges, and enchantment ID/level predicates.
-- Draws resolved item icons and representative CIT preview stacks (count, damage and enchantments), plus a 32px enlarged selected-entry preview. Selected CEM/ETF entries are routed to a preview path that creates the selected mob, applies the chosen custom name, runs Horizon's ETF random-texture chooser with neutral surroundings, and attempts to render it through Horizon's CEM-aware mob renderer; this path still needs an SDK build and in-game validation.
+- Draws resolved item icons and representative CIT preview stacks (count, damage and enchantments), plus a 32px enlarged selected-entry preview. Selected CEM/ETF entries create the selected mob, apply the chosen custom name, run Horizon's ETF random-texture chooser with neutral surroundings, and render through Horizon's CEM-aware mob renderer; this path compiles against the pinned SDK but still needs in-game validation.
 - Scans OptiFine `random/entity`, `mob`, ETF `etf/random/entity`, and vanilla `textures/entity` property paths for `name.N` / `names.N` plus `skins.N` / `textures.N` entity rename rules; for unpacked and ZIP packs, follows `.jem` model JSON and nested `.jpm` references to associate texture property files with model entity IDs.
 - Clicking a row selects all text in Horizon's native anvil rename editor and inserts the chosen name through its normal station update path.
 - Clears overlay state when a non-anvil screen opens.
-- Includes parser, Java-properties encoding, CEM, active-pack-order, range and enchantment regression tests (not yet executed in the target SDK).
+- Includes 29 parser, Java-properties encoding, CEM/ETF, vanilla item-model, active-pack-order, range, item-tag and enchantment regression tests; all 29 pass in CI against the pinned SDK.
 
 ## Remaining work
 
@@ -28,7 +28,7 @@ A native Horizon port of the RP Renames resource-pack browser.
 
 ## Build and validation
 
-This repository contains Horizon mixin sources, not a standalone Cargo crate. The exact pinned Horizon revision (`fdc87aecdbd116bf1e08adcd062fcbaea8c2e2ca`) contains the `zip` 9.1.3 and `serde_json` 1.0.151 dependencies, the item-model drawing API, and the station editor methods used by this port. The injected module passed `cargo check --locked -p horizon-client --bin horizon-client --no-default-features` in GitHub Actions on commit `0b63b85e839ec09ccf8b60fc8b2a6016f3971e7d`. CI now also runs the injected module's unit tests on each branch update. A launcher-native build, `.hmod` packaging, and in-game validation are still required.
+This repository contains Horizon mixin sources, not a standalone Cargo crate. The exact pinned Horizon revision (`fdc87aecdbd116bf1e08adcd062fcbaea8c2e2ca`) is the `Rayan-XOO/horizon` Android-port fork. The injected module passed `cargo check --locked -p horizon-client --bin horizon-client --no-default-features` and all 29 targeted tests in GitHub Actions on commit `3a6d68e5e02942ab5d9a82c3e8c702f15755bcb1`. This confirms source/API compatibility with that pinned fork only. Its legacy native bundle tooling and package flow must not be confused with the current desktop Horizon native `.hmod` format. A compatible launcher-native build, correct package generation, and in-game validation are still required.
 
 ## Test resource pack
 
