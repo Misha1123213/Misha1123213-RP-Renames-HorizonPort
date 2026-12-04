@@ -2120,7 +2120,7 @@ names.1="RoBro 3000" "Enclave Eyebot"
 /// packs by Horizon, so this uses the same rendering path as in-world mobs.
 pub fn draw_cem_mob_preview(
     game: &crate::game::Game<'_>,
-    batch: &mut horizon_client::mod_api::HudBatch,
+    batch: &mut horizon_client::hud::HudBatch,
     entity: &str,
     custom_name: &str,
     x0: f32,
