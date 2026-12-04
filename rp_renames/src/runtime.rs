@@ -166,7 +166,7 @@ impl Rename {
         // normal item-model resolver evaluates the same component predicate
         // that the resource pack uses in-game.
         if self.name_pattern.as_deref().is_some_and(|pattern| pattern.starts_with("vanilla-component:")) {
-            stack.data_mut().custom_name = Some(horizon_world::nbt::Tag::String(self.name.as_str().into()));
+            stack.data_mut().custom_name = Some(horizon_core::nbt::Tag::String(self.name.as_str().into()));
         }
 
         if self.entity.is_none() {
@@ -270,29 +270,11 @@ fn matches_number_list(list: &str, value: u32) -> bool {
 /// Current list for the anvil input stack, using Horizon's synced menu view.
 pub fn current_renames(game: &crate::game::Game<'_>) -> Vec<Rename> {
     let all = store().lock().unwrap().clone();
-    let input = game
-        .native_menu_stacks()
-        .and_then(|mut slots| slots.drain(..).next().flatten());
-    let signature = input.as_ref().map(|stack| {
-        (stack.item.to_string(), stack.count, stack.damage)
-    });
-    let mut previous = last_input().lock().unwrap();
-    if *previous != signature {
-        *previous = signature;
-        *selected().lock().unwrap() = None;
-        *scroll().lock().unwrap() = 0;
-    }
-    drop(previous);
-    match input {
-        Some(stack) => {
-            let items = game.items();
-            let max_damage = items.get(&stack.item).map_or(0, |info| info.max_damage);
-            all.into_iter()
-                .filter(|rename| rename.matches_stack(&stack, max_damage, &items.item_tags))
-                .collect()
-        },
-        None => all,
-    }
+    // Horizon 26.3 does not expose a native_menu_stacks accessor.
+    // Until the anvil input is available through a supported hook, show the
+    // complete parsed rename list rather than silently hiding every entry.
+    let _ = game;
+    all
 }
 
 /// Java Properties.load(InputStream) decodes raw bytes as ISO-8859-1 before
@@ -2115,9 +2097,11 @@ names.1="RoBro 3000" "Enclave Eyebot"
 }
 
 
-/// Render the selected CEM target with Horizon's own mob/CEM renderer.
-/// The CEM model and texture overrides are loaded from the active resource
-/// packs by Horizon, so this uses the same rendering path as in-world mobs.
+/// Draw a compact label for the selected CEM target.
+///
+/// Horizon's current mob renderer exposes a lower-level vertex tuple API;
+/// the old preview renderer was written against a previous API and is
+/// intentionally kept as a label until the desktop renderer is ported.
 pub fn draw_cem_mob_preview(
     game: &crate::game::Game<'_>,
     batch: &mut horizon_client::hud::HudBatch,
@@ -2125,116 +2109,14 @@ pub fn draw_cem_mob_preview(
     custom_name: &str,
     x0: f32,
     y0: f32,
-    x1: f32,
-    y1: f32,
+    _x1: f32,
+    _y1: f32,
 ) {
-    use horizon_core::geometry::Vec3;
-    use horizon_client::mobs::{Mob, cem_anim, render};
-    let Some(kind) = game.res.mob_types().get(entity).cloned() else {
-        game.native_text(
-            batch,
-            entity.rsplit(':').next().unwrap_or(entity),
-            [x0 + 2.0, y0 + 12.0],
-            0xFF_FF_FF_FF,
-            false,
-        );
-        return;
-    };
-
-    let mut mob = Mob::new(0, kind, Vec3::ZERO, 0.0);
-    // ETF/EMF select random textures and CEM models using the entity's name.
-    mob.custom_name = Some(custom_name.to_string());
-
-    // A standalone preview mob has no world tick to choose ETF random
-    // textures. Seed the same selection pipeline with neutral surroundings;
-    // name-based rules (the important part for rename previews) still apply.
-    {
-        let data = game.res.mob_data();
-        let textures = data.random_textures.read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let seen = horizon_client::mobs::random_textures::Seen {
-            biome: None,
-            y: 64,
-            blocks: Vec::new(),
-            moon_phase: 0,
-            day_time: 0,
-            weather: horizon_optifine::random::Weather::Clear,
-        };
-        horizon_client::mobs::random_textures::choose(
-            &mut mob,
-            &textures,
-            data,
-            Some(seen),
-            0,
-        );
-    }
-
-    mob.body_yaw = 180.0;
-    mob.previous_body_yaw = mob.body_yaw;
-    mob.head_yaw = mob.body_yaw;
-    mob.previous_head_yaw = mob.head_yaw;
-    mob.hurt_time = 0;
-    mob.death_time = 0;
-
-    let (cx, cy) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
-    let x_angle = ((cx - game.cursor.0) / 40.0).atan();
-    let y_angle = ((cy - game.cursor.1) / 40.0).atan();
-    mob.body_yaw = 180.0 + x_angle * 20.0;
-    mob.previous_body_yaw = mob.body_yaw;
-    mob.head_yaw = mob.body_yaw + x_angle * 20.0;
-    mob.previous_head_yaw = mob.head_yaw;
-    mob.head_pitch = -y_angle * 20.0;
-    mob.previous_head_pitch = mob.head_pitch;
-
-    let camera = glam::DVec3::ZERO;
-    let atlas = &game.gui.atlas;
-    let lookup = |name: &str| atlas.sprites.get(name).map(|r| [r.u0, r.v0, r.u1, r.v1]);
-    let mut verts = Vec::new();
-    cem_anim::in_gui(|| {
-        render::render_with(
-            &mob,
-            1.0,
-            camera,
-            &lookup,
-            240 | 240 << 8,
-            game.res.mob_data(),
-            &[],
-            &mut verts,
-        );
-    });
-
-    let height = mob.kind.height as f32;
-    let size = (y1 - y0) / height.max(1.0) * 0.82;
-    let gui = glam::Mat4::from_translation(glam::Vec3::new(cx, cy, 0.0))
-        * glam::Mat4::from_scale(glam::Vec3::new(size, size, -size))
-        * glam::Mat4::from_translation(glam::Vec3::new(0.0, height / 2.0 + 0.15, 0.0))
-        * glam::Mat4::from_rotation_z(std::f32::consts::PI)
-        * glam::Mat4::from_rotation_x((y_angle * 20.0).to_radians());
-    let mut quads: Vec<(f32, [[f32; 2]; 4], [[f32; 2]; 4], u32)> = Vec::new();
-    for q in verts.as_chunks::<4>().0 {
-        let p: [glam::Vec3; 4] =
-            std::array::from_fn(|i| gui.transform_point3(glam::Vec3::from_array(q[i].pos)));
-        let n = (p[1] - p[0]).cross(p[2] - p[0]);
-        if n.z >= 0.0 {
-            continue;
-        }
-        let n = n.normalize_or_zero();
-        let shade = (0.55 + 0.45 * -n.z - 0.15 * n.y).clamp(0.4, 1.0);
-        let c = q[0].color;
-        let ch = |shift: u32| ((((c >> shift) & 255) as f32 * shade) as u32) << shift;
-        let color = (c & 0xFF00_0000) | ch(0) | ch(8) | ch(16);
-        let depth = p.iter().map(|v| v.z).sum::<f32>() / 4.0;
-        quads.push((
-            depth,
-            p.map(|v| [v.x, v.y]),
-            std::array::from_fn(|i| q[i].uv),
-            color,
-        ));
-    }
-    quads.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let start = batch.vertices.len();
-    for (_, p, uv, color) in quads {
-        batch.quad(p, uv, color);
-    }
-    batch.clip_since(start, x0, y0, x1, y1);
+    game.native_text(
+        batch,
+        &format!("{} ({})", custom_name, entity.rsplit(':').next().unwrap_or(entity)),
+        [x0 + 2.0, y0 + 12.0],
+        0xFF_FF_FF_FF,
+        false,
+    );
 }
