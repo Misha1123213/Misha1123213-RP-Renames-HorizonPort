@@ -1,0 +1,67 @@
+name: Horizon port compile check
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [work/cit-parser-resource-pack-scan, work/desktop-hmod-port]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out port
+        uses: actions/checkout@v4
+
+      - name: Check out the exact pinned Horizon SDK source
+        uses: actions/checkout@v4
+        with:
+          repository: rdbtCVS/horizon
+          ref: f1bb66f353cf67f2aa4665293fc75c8d91186fc7
+          path: horizon
+          submodules: recursive
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.95.0
+          components: rustfmt
+
+      - name: Install Linux build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev
+
+      - name: Inject the port modules into the pinned SDK tree
+        shell: bash
+        run: |
+          mkdir -p horizon/crates/horizon-client/src/game/rp_renames
+          cp rp_renames/src/runtime.rs horizon/crates/horizon-client/src/game/rp_renames/runtime.rs
+          cat > horizon/crates/horizon-client/src/game/rp_renames/mod.rs <<'EOF'
+          include!("runtime.rs");
+          
+          EOF
+          if ! grep -q '^mod rp_renames;$' horizon/crates/horizon-client/src/game.rs; then
+            printf '\nmod rp_renames;\n' >> horizon/crates/horizon-client/src/game.rs
+          fi
+
+      - name: Parse all injected Rust modules
+        shell: bash
+        run: |
+          for file in rp_renames/src/runtime.rs rp_renames/src/mixins/*.rs; do
+            echo "Parsing $file"
+            rustfmt --edition 2024 --emit stdout "$file" >/dev/null
+          done
+
+      - name: Compile the injected Horizon module
+        working-directory: horizon
+        run: cargo check --locked -p horizon-client --bin horizon-client --no-default-features
+
+      - name: Run RP Renames parser and matching tests
+        working-directory: horizon
+        run: cargo test --locked -p horizon-client --lib --no-default-features game::rp_renames::tests -- --nocapture

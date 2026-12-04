@@ -1,0 +1,55 @@
+id = "rp_renames"
+name = "RP Renames"
+version = "0.1.0"
+description = "Shows resource-pack CIT and entity renames beside the anvil."
+authors = ["Misha1123213"]
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+
+[native]
+game = "26.3"
+horizon = "f1bb66f353cf67f2aa4665293fc75c8d91186fc7"
+mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
+
+[[native.module]]
+id = "runtime"
+file = "crates/horizon-client/src/game.rs"
+name = "rp_renames"
+source = "src/runtime.rs"
+
+[[native.mixin]]
+id = "screen_opening"
+target = "horizon_client::game::Game<'_>::native_screen_opening"
+kind = "HEAD"
+helper = "src/mixins/screen_opening.rs"
+bindings = [{ name = "screen", ty = "&ScreenView<'_>", value = "new" }]
+
+[[native.mixin]]
+id = "screen_closing"
+target = "horizon_client::game::Game<'_>::native_screen_closing"
+kind = "HEAD"
+helper = "src/mixins/screen_closing.rs"
+bindings = [{ name = "screen", ty = "&ScreenView<'_>", value = "screen" }]
+
+[[native.mixin]]
+id = "hud"
+target = "horizon_client::game::Game<'_>::native_render_gui_post"
+kind = "HEAD"
+helper = "src/mixins/hud.rs"
+bindings = [
+  { name = "game", ty = "&Game<'_>", value = "self" },
+  { name = "batch", ty = "&mut HudBatch", value = "draw" },
+  { name = "corners", ty = "&mut Corners", value = "corners" },
+]
+
+[[native.mixin]]
+id = "screen_scroll"
+target = "horizon_client::game::Game<'_>::native_screen_mouse_scrolled_post"
+kind = "HEAD"
+helper = "src/mixins/screen_scroll.rs"
+bindings = [
+  { name = "screen", ty = "&ScreenView<'_>", value = "screen" },
+  { name = "scroll", ty = "[f64; 2]", value = "scroll" },
+  { name = "modifiers", ty = "u32", value = "modifiers" },
+]
