@@ -718,7 +718,13 @@ fn item_id_from_definition_path(path: &str) -> Option<String> {
     if file.is_empty() {
         return None;
     }
-    Some(format!("{}:{}", parts[1], file))
+    let relative = parts[3..parts.len() - 1]
+        .iter()
+        .chain(std::iter::once(&file))
+        .copied()
+        .collect::<Vec<_>>()
+        .join("/");
+    Some(format!("{}:{}", parts[1], relative))
 }
 
 fn is_vanilla_item_definition_path(path: &str) -> bool {
@@ -1721,7 +1727,7 @@ mod tests {
     #[test]
     fn parses_java_properties_escaped_and_continued_values() {
         let parsed = parse_properties(
-            "items=minecraft:diamond_sword\\\n  minecraft:stick\nnbt.display.Name=ipattern:Ruby\\ Blade\n",
+            "items=minecraft:diamond_sword,\\\n  minecraft:stick\nnbt.display.Name=ipattern:Ruby\\ Blade\n",
         )
         .into_iter()
         .next()
