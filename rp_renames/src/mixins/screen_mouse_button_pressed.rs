@@ -30,5 +30,6 @@ fn rp_renames_mouse_button_pressed(
     let index = scroll.saturating_add(row as usize);
     if index < renames.len() && index < scroll.saturating_add(visible) {
         *crate::game::rp_renames::selected().lock().unwrap() = Some(index);
+        crate::game::rp_renames::APPLY_PENDING.store(true, std::sync::atomic::Ordering::Relaxed);
     }
 }
