@@ -1,10 +1,9 @@
 // Fallback: когда игрок нажимает любую клавишу в наковальне и есть
-// pending rename (выбран через клик по панели), применяем его в поле
-// ввода наковальни. PRE-хук позволяет отменить ввод самой клавиши,
-// чтобы она не попала в текстовое поле.
+// pending rename (выбран через клик по панели), не отменяем ввод —
+// anvil_update подменит введённый символ на выбранное имя.
 fn rp_renames_screen_key_pressed_pre(
     screen: &ScreenView<'_>,
-    key: &str,
+    _key: &str,
     _repeat: bool,
     _modifiers: u32,
     canceled: &mut bool,
@@ -16,13 +15,8 @@ fn rp_renames_screen_key_pressed_pre(
         return;
     }
     let pending = crate::game::rp_renames::pending_rename().lock().unwrap();
-    if let Some(name) = pending.as_ref() {
-        if !name.is_empty() {
-            // Отменяем ввод клавиши — применяем pending rename вместо неё
-            *canceled = true;
-            drop(pending);
-            *crate::game::rp_renames::pending_rename().lock().unwrap() = None;
-            *crate::game::rp_renames::selected().lock().unwrap() = None;
-        }
+    if pending.is_some() {
+        // Не отменяем ввод — anvil_update сработает и подменит имя
+        *canceled = false;
     }
 }
