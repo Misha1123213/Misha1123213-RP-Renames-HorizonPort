@@ -26,6 +26,13 @@ jobs:
           path: horizon
           submodules: recursive
 
+      - name: Check out the exact pinned horizon-mixins tool
+        uses: actions/checkout@v4
+        with:
+          repository: arismoko/horizon-mixins
+          ref: e59da9094f0c2fdda6c627fe9eff22dec6a906f0
+          path: horizon-mixins
+
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -105,10 +112,73 @@ jobs:
               print(f"Verified {mixin['target']} -> {helper}")
           PY
 
+      - name: Validate the real mixin plan with the pinned Horizon tool
+        shell: bash
+        run: |
+          mods_dir="$RUNNER_TEMP/rp-renames-mods"
+          bundle="$mods_dir/rp_renames"
+          mkdir -p "$bundle"
+          cp -R rp_renames/src "$bundle/"
+          cat > "$bundle/horizon-mixin.toml" <<'EOF'
+          [mod]
+          id = "rp_renames"
+          version = "0.1.0"
+          priority = 100
+
+          [[injection]]
+          id = "screen_opening"
+          target = "horizon_client::game::native_hooks::screen_opening::Game<'_>::native_screen_opening"
+          kind = "HEAD"
+          helper = "src/mixins/screen_opening.rs"
+          bindings = [{ name = "screen", ty = "&ScreenView<'_>", value = "new" }]
+
+          [[injection]]
+          id = "screen_closing"
+          target = "horizon_client::game::native_hooks::screen_closing::Game<'_>::native_screen_closing"
+          kind = "HEAD"
+          helper = "src/mixins/screen_closing.rs"
+          bindings = [{ name = "screen", ty = "&ScreenView<'_>", value = "screen" }]
+
+          [[injection]]
+          id = "hud"
+          target = "horizon_client::game::native_hooks::gui_render_post::Game<'_>::native_gui_render_post"
+          kind = "HEAD"
+          helper = "src/mixins/hud.rs"
+          bindings = [
+            { name = "game", ty = "&Game<'_>", value = "self" },
+            { name = "batch", ty = "&mut HudBatch", value = "batch" },
+          ]
+
+          [[injection]]
+          id = "screen_scroll"
+          target = "horizon_client::game::native_hooks::screen_input_post::Game<'_>::native_screen_mouse_scrolled_post"
+          kind = "HEAD"
+          helper = "src/mixins/screen_scroll.rs"
+          bindings = [
+            { name = "screen", ty = "&ScreenView<'_>", value = "screen" },
+            { name = "scroll", ty = "[f64; 2]", value = "scroll" },
+            { name = "_modifiers", ty = "u32", value = "modifiers" },
+          ]
+
+          [[module]]
+          id = "runtime"
+          file = "crates/horizon-client/src/game.rs"
+          name = "rp_renames"
+          source = "src/runtime.rs"
+          EOF
+          cargo build --locked --manifest-path horizon-mixins/Cargo.toml -p horizon-mixins-cli --target-dir "$RUNNER_TEMP/horizon-mixins-target"
+          "$RUNNER_TEMP/horizon-mixins-target/debug/horizon-mixins" plan \
+            --workspace horizon --mods "$mods_dir" --out "$RUNNER_TEMP/rp-renames-plan.json"
+
       - name: Compile the injected Horizon module and helpers
         working-directory: horizon
-        run: cargo check --locked -p horizon-client --lib --no-default-features
+        run: cargo check --locked -p horizon-client --lib --no-default-features --target-dir "$RUNNER_TEMP/horizon-target"
 
-      - name: Run RP Renames parser and matching tests
-        working-directory: horizon
-        run: cargo test --locked -p horizon-client --lib --no-default-features game::rp_renames::tests -- --nocapture
+      - name: Compile and test the actual staged mixin integration
+        shell: bash
+        run: |
+          "$RUNNER_TEMP/horizon-mixins-target/debug/horizon-mixins" check \
+            --workspace horizon --mods "$RUNNER_TEMP/rp-renames-mods" \
+            --out "$RUNNER_TEMP/rp-renames-stage" \
+            --target-dir "$RUNNER_TEMP/horizon-target" \
+            --package horizon-client --trust-native-mods
