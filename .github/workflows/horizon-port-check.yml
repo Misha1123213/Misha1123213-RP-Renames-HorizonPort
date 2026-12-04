@@ -37,15 +37,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev
 
-      - name: Inject the port modules into the pinned SDK tree
+      - name: Inject the port module and type-check mixin helpers
         shell: bash
         run: |
-          game_dir=horizon/crates/horizon-client/src/game
+          game_dir="horizon/crates/horizon-client/src/game"
           mkdir -p "$game_dir/rp_renames_mixins_check"
           cp rp_renames/src/runtime.rs "$game_dir/rp_renames.rs"
           cp rp_renames/src/mixins/*.rs "$game_dir/rp_renames_mixins_check/"
           cat > "$game_dir/rp_renames_mixins_check.rs" <<'EOF'
-          #[allow(dead_code)]
+          #![allow(dead_code)]
           mod hud {
               include!("rp_renames_mixins_check/hud.rs");
           }
@@ -62,80 +62,10 @@ jobs:
               include!("rp_renames_mixins_check/screen_scroll.rs");
           }
           EOF
-          if ! grep -q '^mod rp_renames;
-
-      - name: Parse all injected Rust modules
-        shell: bash
-        run: |
-          for file in rp_renames/src/runtime.rs rp_renames/src/mixins/*.rs; do
-            echo "Parsing $file"
-            rustfmt --edition 2024 --emit stdout "$file" >/dev/null
-          done
-
-      - name: Verify native mixin targets against pinned Horizon
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          import pathlib, re, tomllib
-          manifest = tomllib.loads(pathlib.Path("rp_renames/horizon-mod.toml").read_text())
-          hooks = pathlib.Path("horizon/crates/horizon-client/src/game/native_hooks")
-          sources = list(hooks.rglob("*.rs"))
-          for mixin in manifest.get("native", {}).get("mixin", []):
-              target = mixin["target"].rsplit("::", 1)[-1]
-              if not any(re.search(r"\bfn\s+" + re.escape(target) + r"\s*\(", p.read_text()) for p in sources):
-                  raise SystemExit(f"Unknown native mixin target in pinned Horizon: {target}")
-              helper = pathlib.Path("rp_renames") / mixin["helper"]
-              if not helper.is_file():
-                  raise SystemExit(f"Missing mixin helper: {helper}")
-              print(f"Verified {target} -> {helper}")
-          PY
-
-      - name: Compile the injected Horizon module
-        working-directory: horizon
-        run: cargo check --locked -p horizon-game --bin horizon-client --no-default-features
-
-      - name: Run RP Renames parser and matching tests
-        working-directory: horizon
-        run: cargo test --locked -p horizon-client --lib --no-default-features game::rp_renames::tests -- --nocapture
- "$game_dir.rs"; then
+          if ! grep -q '^mod rp_renames;$' "$game_dir.rs"; then
             printf '\nmod rp_renames;\n' >> "$game_dir.rs"
           fi
-          if ! grep -q '^mod rp_renames_mixins_check;
-
-      - name: Parse all injected Rust modules
-        shell: bash
-        run: |
-          for file in rp_renames/src/runtime.rs rp_renames/src/mixins/*.rs; do
-            echo "Parsing $file"
-            rustfmt --edition 2024 --emit stdout "$file" >/dev/null
-          done
-
-      - name: Verify native mixin targets against pinned Horizon
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          import pathlib, re, tomllib
-          manifest = tomllib.loads(pathlib.Path("rp_renames/horizon-mod.toml").read_text())
-          hooks = pathlib.Path("horizon/crates/horizon-client/src/game/native_hooks")
-          sources = list(hooks.rglob("*.rs"))
-          for mixin in manifest.get("native", {}).get("mixin", []):
-              target = mixin["target"].rsplit("::", 1)[-1]
-              if not any(re.search(r"\bfn\s+" + re.escape(target) + r"\s*\(", p.read_text()) for p in sources):
-                  raise SystemExit(f"Unknown native mixin target in pinned Horizon: {target}")
-              helper = pathlib.Path("rp_renames") / mixin["helper"]
-              if not helper.is_file():
-                  raise SystemExit(f"Missing mixin helper: {helper}")
-              print(f"Verified {target} -> {helper}")
-          PY
-
-      - name: Compile the injected Horizon module
-        working-directory: horizon
-        run: cargo check --locked -p horizon-game --bin horizon-client --no-default-features
-
-      - name: Run RP Renames parser and matching tests
-        working-directory: horizon
-        run: cargo test --locked -p horizon-client --lib --no-default-features game::rp_renames::tests -- --nocapture
- "$game_dir.rs"; then
+          if ! grep -q '^mod rp_renames_mixins_check;$' "$game_dir.rs"; then
             printf 'mod rp_renames_mixins_check;\n' >> "$game_dir.rs"
           fi
 
@@ -165,7 +95,7 @@ jobs:
               print(f"Verified {target} -> {helper}")
           PY
 
-      - name: Compile the injected Horizon module
+      - name: Compile the injected Horizon module and helpers
         working-directory: horizon
         run: cargo check --locked -p horizon-game --bin horizon-client --no-default-features
 
